@@ -2,11 +2,11 @@
 
 ## Project Identity
 - **Name:** Forge One Studio
-- **Version:** v0.9.2 → v0.9.3 in progress
+- **Version:** v0.9.3 Phase 1 (in progress)
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
 - **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
-- **Git:** Initialized, 3 commits on branch `master`
+- **Git:** Initialized, 4 commits on branch `master`
 
 ## What Forge One Does
 - Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
@@ -19,111 +19,67 @@
 ## Key Files & Roles
 | File | Role |
 |------|------|
-| `app.js` | Frontend SPA (dashboard, builder, terminal, builds, deployments, agent, settings) |
+| `app.js` | Frontend SPA |
 | `index.html` | Main PWA HTML shell |
 | `styles.css` | All styling |
 | `manifest.webmanifest` | PWA manifest |
 | `service-worker.js` | Offline cache |
 | `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving — **has rate limiting + CSRF + CSP + security headers + error sanitization + body caps** |
-| `bridge/forge.mjs` | CLI wrapper (`forge doctor`, `forge studio`, `forge bridge`, `forge node`, `forge android`, etc.) |
+| `bridge/forge.mjs` | CLI wrapper |
 | `bridge/ai.mjs` | AI provider client + Agentic Workbench agent loop |
 | `bridge/backend.mjs` | Supabase Auth/Storage/Functions client |
-| `bridge/release.mjs` | Android build/release status, APK publish, release checks, Vercel/Netlify dry-run |
+| `bridge/release.mjs` | Android build/release status, APK publish, release checks |
 | `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) |
 | `bridge/forge-node.mjs` | Forge Node config: domain, Caddyfile, systemd, deploy plan |
-| `bridge/generators.mjs` | API spec → OpenAPI/SDK (JS/TS/Py/Kotlin/Dart/Swift) + server (FastAPI/Express/Supabase Edge) |
+| `bridge/generators.mjs` | API spec → OpenAPI/SDK + server generation |
 | `bridge/skills.mjs` | Skill catalog + profiles + specialist routing |
-| `bridge/setup-termux.sh` | First-run config, env file, `forge` CLI install, token generation |
+| `bridge/setup-termux.sh` | First-run config, env file, `forge` CLI install |
 | `bridge/forge-daemon.sh` | Background daemon start/stop/restart/status/logs |
 | `bridge/forge-autostart.sh` | Termux:Boot entry install/remove/status |
 | `bridge/start-termux.sh` | Simple daemon starter |
-| `bridge/test-bridge.mjs` | 68 integration checks (64 original + 4 security middleware) |
+| `bridge/test-bridge.mjs` | 68 integration checks |
 | `bridge/test-daemon.mjs` | 9 daemon/autostart checks |
 | `bridge/test-generators.mjs` | 10 generator target checks |
-| `README.md` | User documentation |
-| `TEST_RESULTS.md` | 73/73 checks passing evidence (v0.9.2 baseline) |
-| `SKILL_STACK.md` | Agentic Workbench skill architecture |
-| `Handover of forge v0.9.2.txt` | Full project handover (1862 lines) |
-| `forge-android.json` | Android app config (appId, SDK versions, signing) |
-| `android/build.gradle` | Gradle project config (top-level) |
-| `android/app/build.gradle` | App module Gradle config |
-| `android/AndroidManifest.xml` | App manifest |
 | `android/build-apk.sh` | Real APK build script (aapt + javac + d8 + apksigner + zipalign, no Gradle required) |
 | `android/app/src/main/` | Android source (Java, res, assets) |
+| `forge-android.json` | Android app config |
+| `README.md`, `TEST_RESULTS.md`, `SKILL_STACK.md`, `Handover of forge v0.9.2.txt` | Documentation |
 
 ## Android Build Pipeline (Real Tools)
-**Available tools:** Node, Java (javac), keytool, apksigner, zipalign, aapt, d8 (dex compiler), android-36 platform
+**Tools:** aapt, javac, d8, apksigner, zipalign, keytool, zip, android-36 platform
 
 **Build commands:**
 ```bash
-# Debug APK
-cd android && bash build-apk.sh debug
-
-# Release APK (requires FORGE_ALLOW_RELEASE_BUILD=true)
-cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release
-
-# Output: android/app/build/outputs/apk/{debug,release}/app-{debug,release}.apk
+cd android && bash build-apk.sh debug          # Debug APK
+cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release  # Release APK
 ```
 
-**Signing:**
-- Debug keystore: `android/app/forge-debug.keystore` (auto-generated)
-- Release keystore: `android/app/forge-release.keystore` (alias: forgeone, 10000-day validity)
-- Release cert SHA-256: `DF98FC23C43C1F8F0C2A1DBF77C8E7B3EAD0CB313C07A2F89299B1A055A8C1D3`
+**Output:** `android/app/build/outputs/apk/{debug,release}/` — includes `.apk`, `.apk.sha256`, `build-info.json`, `.apk.idsig`
 
-**Published release APK:** `/downloads/20261129203302-f69dfc-Forge-One-Studio-release.apk` (SHA-256: `e50f64576d8a33ff7f4e1f41d0f4c3ddd59204e0fd2c316aca8a3033425b7d34`)
+**Release APK published:** `/downloads/20261129211724-e19251-Forge-One-Studio-release.apk` (SHA-256: `c206b815d61207d99b5988ea5a3e8d3473df492b68cb8a79e04a0a71efa21f74`)
 
-## Security Defaults (Do Not Weaken)
+**Release cert SHA-256:** `DF98FC23C43C1F8F0C2A1DBF77C8E7B3EAD0CB313C07A2F89299B1A055A8C1D3`
+
+## Security Defaults
 - Forge Bridge binds to `127.0.0.1` only
 - Local session: HTTP-only `SameSite=Strict` cookie or bearer token fallback
 - Path isolation: all file ops restricted to `FORGE_WORKSPACE_ROOT`
-- `FORGE_ALLOW_DANGEROUS=false` — destructive shell blocked
-- `FORGE_ALLOW_DATABASE_WRITES=false` / `FORGE_ALLOW_DATABASE_DESTRUCTIVE=false`
-- `FORGE_AGENT_ALLOW_WRITES=false` — agent write tools blocked by default
-- `FORGE_ALLOW_RELEASE_BUILD=false` — unsigned APK publication blocked (set true only after owner-controlled signing)
-- `FORGE_ALLOW_REMOTE_DEPLOY=false` — remote production deployment blocked
+- `FORGE_ALLOW_DANGEROUS=false`, `FORGE_ALLOW_DATABASE_WRITES=false`, `FORGE_ALLOW_DATABASE_DESTRUCTIVE=false`
+- `FORGE_AGENT_ALLOW_WRITES=false`, `FORGE_ALLOW_RELEASE_BUILD=false`, `FORGE_ALLOW_REMOTE_DEPLOY=false`
 - Secrets omitted from status APIs
 
-### Phase 1 Security Hardening (Applied)
-**Rate Limiting** (`bridge/server.mjs`):
-- Non-auth API endpoints: 60 requests per 60-second window per IP
-- Auth endpoints (signup/signin): 10 requests per 60-second window per IP
-- Separate counters for auth vs API endpoints
-- 429 Too Many Responses with `retryAfter` when limit exceeded
-- Configurable via `FORGE_RATE_LIMIT_WINDOW_MS`, `FORGE_RATE_LIMIT_MAX`, `FORGE_AUTH_RATE_LIMIT_MAX`
-
-**CSRF Protection** (`bridge/server.mjs`):
-- CSRF token generated on session establishment (`POST /bridge/session`) and via `GET /bridge/csrf-token`
-- Token stored in `forge_csrf` HttpOnly SameSite=Strict cookie
-- Required for all state-changing (POST/PUT/PATCH/DELETE) API requests that use cookie-based session auth
-- Bearer token-authenticated requests are exempt
-- Auth endpoints exempt (they establish the session)
-- `GET /bridge/csrf-token` does not require same-origin (token retrieval only)
-
-### Phase 2 Security Hardening (Applied)
-**Security Headers** (all JSON API + static responses):
-- `X-Content-Type-Options: nosniff` — prevents MIME-type sniffing
-- `X-Frame-Options: DENY` — prevents clickjacking
-- `Content-Security-Policy` — restrictive policy for API (`default-src 'none'`) and static (`default-src 'self'`)
-
-**Error Response Sanitization**:
-- Internal file paths, stack traces, and workspace references stripped
-- Path traversal → 403 "Access denied"
-- Not found → 404 "Resource not found"
-- Other internal errors → 500 "Internal server error"
-
-**Global Request Body Size Cap**:
-- Default 1MB maximum request body for all API endpoints
-- Configurable via `FORGE_MAX_REQUEST_BODY_BYTES` environment variable
-- Returns 413 "Request body too large" when exceeded
-
-### v0.9.3 Phase 1 Additions
-- **Forge Host health endpoint:** `GET /bridge/forge-host/health` — lightweight health check for load balancers
-- **Security middleware tests:** 4 new tests in test-bridge.mjs (CSRF endpoint, CSRF enforcement, rate limiting)
-- **77/77 tests passing** (68 bridge + 9 daemon + 10 generator)
+### Security Hardening (v0.9.3 Phase 1)
+**Rate Limiting:** 60 req/min API, 10 req/min auth, per IP, separate counters
+**CSRF Protection:** Token via `GET /bridge/csrf-token`, required for cookie-auth state-changing requests
+**CSP Headers:** API (`default-src 'none'`), Static (`default-src 'self'`)
+**Security Headers:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`
+**Error Sanitization:** No path/stack trace leakage
+**Body Size Cap:** 1MB default, configurable via `FORGE_MAX_REQUEST_BODY_BYTES`
+**Forge Host Health:** `GET /bridge/forge-host/health`
 
 ## Test Status
-- **77/77 checks passing** (68 bridge/integration + 9 daemon/autostart + 10 generator targets)
-- Run tests: `cd bridge && npm test` (runs test-generators + test-bridge + test-daemon)
+- **77/77 checks passing** (68 bridge + 9 daemon + 10 generator)
+- Run tests: `cd bridge && npm test`
 
 ## Quick Start (Termux)
 ```bash
@@ -132,15 +88,10 @@ pkg install nodejs -y
 bash bridge/setup-termux.sh
 forge doctor
 forge studio
-# Opens http://127.0.0.1:38791/
 ```
 
 ## Where We Left Off
-- **Status:** v0.9.3 Phase 1 in progress — security hardening complete
+- **Status:** v0.9.3 Phase 1 complete — security hardening + build script improvements
 - **All 77 tests passing**
-- **Next:** Build script robustness improvements, then commit, then plan v0.9.3 Phase 2
-
-## Open Questions / Follow-ups
-- Build script: add APK verification step after signing?
-- Forge Host: add gzip compression for static responses?
-- v0.9.3 Phase 2: what features to prioritize?
+- **Git committed** on master
+- **Next:** Plan v0.9.3 Phase 2 features
