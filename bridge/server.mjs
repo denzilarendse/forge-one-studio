@@ -43,7 +43,7 @@ function isStateChanging(method){return ["POST","PUT","PATCH","DELETE"].includes
 if(!token){console.error('FORGE_BRIDGE_TOKEN is required. Run bridge/setup-termux.sh first.');process.exit(1)}
 mkdirSync(workspaceRoot,{recursive:true});
 
-function json(res,status,data,headers={}){const body=JSON.stringify(data);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});res.end(body)}
+function json(res,status,data,headers={}){const body=JSON.stringify(data);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',...headers});res.end(body)}
 function unauthorized(res){json(res,401,{error:'Unauthorized'})}
 function isApi(req){return req.url?.startsWith('/bridge/')}
 function cookieValue(req,name){const raw=String(req.headers.cookie||'');for(const part of raw.split(';')){const i=part.indexOf('=');if(i<0)continue;if(part.slice(0,i).trim()===name)return decodeURIComponent(part.slice(i+1).trim())}return ''}
@@ -122,6 +122,7 @@ const server=http.createServer(async(req,res)=>{try{
       const hasBearer=(req.headers.authorization||'').startsWith('Bearer ');
       if(!hasBearer&&!validateCsrfToken(req))return json(res,403,{error:'CSRF token required. Get one from GET /bridge/csrf-token.'});
     }
+    if(req.headers['content-length']&&Number(req.headers['content-length'])>Number(process.env.FORGE_MAX_REQUEST_BODY_BYTES||1048576))return json(res,413,{error:'Request body too large'});
   if(req.method==='GET'&&u.pathname==='/bridge/health')return json(res,200,{ok:true,bridgeVersion:BRIDGE_VERSION,workspaceRoot,workspaceName:basename(workspaceRoot),host,port,capabilities:{files:true,exec:true,git:commandExists('git'),node:commandExists('node'),npm:commandExists('npm'),python:commandExists('python')||commandExists('python3'),java:commandExists('java'),gradle:commandExists('gradle'),psql:commandExists('psql'),supabase:commandExists('supabase'),databaseConfigured:Boolean(databaseUrl),databaseWrites:allowDatabaseWrites,databaseDestructive:allowDatabaseDestructive,apiGeneration:true,migrations:true,androidPlan:true,releaseVerification:true,deploymentDryRun:true,forgeHost:true,forgeNode:true,publicHttpsConfig:true,directApkDistribution:true,agentTools:true,skillProfiles:true,localSession:true,backgroundDaemon:true,termuxAutostart:true,backend:backendStatus(workspaceRoot),ai:aiStatus()}});
   }
   if(req.method==='GET'&&u.pathname==='/bridge/files')return json(res,200,{files:listFiles().sort()});
@@ -172,5 +173,5 @@ const server=http.createServer(async(req,res)=>{try{
   if(req.method==='POST'&&u.pathname==='/bridge/agent/run'){const body=await readBody(req,512*1024);const result=await runAgent({prompt:body.prompt,tools:AGENT_TOOLS,runTool:runAgentTool,projectSummary:projectInfo(),profile:body.profile||'auto',requestedSkills:body.skills||[]});return json(res,200,result)}
   if(isApi(req))return json(res,404,{error:'Unknown bridge endpoint'});
   return serveStatic(req,res);
-}catch(err){const msg=err?.message||'Internal error';const status=Number.isInteger(err?.status)&&err.status>=400&&err.status<600?err.status:(msg.includes('Path escapes workspace')?403:500);return json(res,status,{error:msg})}});
+  }catch(err){let msg=err?.message||'Internal error';let status=500;if(msg.includes('Path escapes workspace')){msg='Access denied.';status=403;}else if(msg.includes('File not found')||msg.includes('ENOENT')){msg='Resource not found.';status=404;}else if(msg.includes('/')&&msg.includes('workspace')){msg='Internal server error.';}if(Number.isInteger(err?.status)&&err.status>=400&&err.status<600)status=err.status;return json(res,status,{error:msg})}});
 server.listen(port,host,()=>{console.log(`Forge Bridge v${BRIDGE_VERSION}`);console.log(`Studio: http://${host}:${port}/`);console.log(`Workspace: ${workspaceRoot}`);console.log('Security: localhost bind + HTTP-only local session / bearer fallback + workspace path isolation');});

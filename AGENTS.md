@@ -6,7 +6,7 @@
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
 - **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
-- **Git:** Initialized, initial commit `5cfeae6` on branch `master`
+- **Git:** Initialized, 2 commits on branch `master`
 
 ## What Forge One Does
 - Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
@@ -24,7 +24,7 @@
 | `styles.css` | All styling |
 | `manifest.webmanifest` | PWA manifest |
 | `service-worker.js` | Offline cache |
-| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving — **now has rate limiting + CSRF** |
+| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving — **has rate limiting + CSRF + security headers + error sanitization + body caps** |
 | `bridge/forge.mjs` | CLI wrapper (`forge doctor`, `forge studio`, `forge bridge`, `forge node`, `forge android`, etc.) |
 | `bridge/ai.mjs` | AI provider client + Agentic Workbench agent loop |
 | `bridge/backend.mjs` | Supabase Auth/Storage/Functions client |
@@ -92,11 +92,28 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release
 - Configurable via `FORGE_RATE_LIMIT_WINDOW_MS`, `FORGE_RATE_LIMIT_MAX`, `FORGE_AUTH_RATE_LIMIT_MAX`
 
 **CSRF Protection** (`bridge/server.mjs`):
-- CSRF token generated on session establishment (`POST /bridge/session`) and available via `GET /bridge/csrf-token`
+- CSRF token generated on session establishment (`POST /bridge/session`) and via `GET /bridge/csrf-token`
 - Token stored in `forge_csrf` HttpOnly SameSite=Strict cookie
 - Required for all state-changing (POST/PUT/PATCH/DELETE) API requests that use cookie-based session auth
 - Bearer token-authenticated requests are exempt (bearer tokens aren't auto-sent by browsers)
 - Auth endpoints (signup/signin) exempt from CSRF since they establish the session
+
+### Phase 2 Security Hardening (Applied)
+**Security Headers** (all JSON API responses):
+- `X-Content-Type-Options: nosniff` — prevents MIME-type sniffing
+- `X-Frame-Options: DENY` — prevents clickjacking via iframe embedding
+
+**Error Response Sanitization**:
+- Internal file paths, stack traces, and workspace references stripped from error messages
+- Path traversal errors return 403 with generic "Access denied" message
+- Not-found errors return 404 with generic "Resource not found" message
+- All other internal errors return 500 with generic "Internal server error" message
+
+**Global Request Body Size Cap**:
+- Default 1MB maximum request body for all API endpoints
+- Configurable via `FORGE_MAX_REQUEST_BODY_BYTES` environment variable
+- Returns 413 "Request body too large" when exceeded
+- Per-endpoint limits still apply (e.g., 256KB for exec, 512KB for agent/run)
 
 ## Test Status
 - **73/73 checks passing** (64 bridge/integration + 9 daemon/autostart + 10 generator targets)
@@ -115,12 +132,12 @@ forge studio
 
 ## Where We Left Off
 - **Status:** v0.9.2 complete, 73/73 tests passing
-- **Phase 1 security hardening complete:** rate limiting + CSRF tokens implemented, all tests pass
-- **Git repo initialized** with initial commit
+- **Phase 1 & 2 security hardening complete:** rate limiting, CSRF, security headers, error sanitization, body caps — all tests pass
+- **Git repo initialized** with 2 commits
 - **Android APK pipeline built:** debug + release APKs compiled with real tools, release APK signed and published to Forge Host
-- **Next session should:** Consider additional security hardening (request body size limits, error response sanitization), plan v0.9.3 features
+- **Next session should:** Plan v0.9.3 features or continue with additional hardening
 
 ## Open Questions / Follow-ups
-- Are there specific security hardening items to prioritize next?
 - Any v0.9.3 feature requests to scope?
 - Need help setting up remote Forge Node deployment?
+- Additional security hardening priorities?
