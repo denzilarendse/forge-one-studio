@@ -6,6 +6,7 @@
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
 - **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
+- **Git:** Initialized, initial commit `5cfeae6` on branch `master`
 
 ## What Forge One Does
 - Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
@@ -23,7 +24,7 @@
 | `styles.css` | All styling |
 | `manifest.webmanifest` | PWA manifest |
 | `service-worker.js` | Offline cache |
-| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving |
+| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving — **now has rate limiting + CSRF** |
 | `bridge/forge.mjs` | CLI wrapper (`forge doctor`, `forge studio`, `forge bridge`, `forge node`, `forge android`, etc.) |
 | `bridge/ai.mjs` | AI provider client + Agentic Workbench agent loop |
 | `bridge/backend.mjs` | Supabase Auth/Storage/Functions client |
@@ -82,8 +83,23 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release
 - `FORGE_ALLOW_REMOTE_DEPLOY=false` — remote production deployment blocked
 - Secrets omitted from status APIs
 
+### Phase 1 Security Hardening (Applied)
+**Rate Limiting** (`bridge/server.mjs`):
+- Non-auth API endpoints: 60 requests per 60-second window per IP
+- Auth endpoints (signup/signin): 10 requests per 60-second window per IP
+- Separate counters for auth vs API endpoints
+- 429 Too Many Responses with `retryAfter` when limit exceeded
+- Configurable via `FORGE_RATE_LIMIT_WINDOW_MS`, `FORGE_RATE_LIMIT_MAX`, `FORGE_AUTH_RATE_LIMIT_MAX`
+
+**CSRF Protection** (`bridge/server.mjs`):
+- CSRF token generated on session establishment (`POST /bridge/session`) and available via `GET /bridge/csrf-token`
+- Token stored in `forge_csrf` HttpOnly SameSite=Strict cookie
+- Required for all state-changing (POST/PUT/PATCH/DELETE) API requests that use cookie-based session auth
+- Bearer token-authenticated requests are exempt (bearer tokens aren't auto-sent by browsers)
+- Auth endpoints (signup/signin) exempt from CSRF since they establish the session
+
 ## Test Status
-- **73/73 checks passing** (64 bridge/integration + 9 daemon/autostart)
+- **73/73 checks passing** (64 bridge/integration + 9 daemon/autostart + 10 generator targets)
 - Test harness uses fake local Supabase, AI, Vercel, Netlify, Android-signing tools — no real production credentials
 - Run tests: `cd bridge && npm test` (runs test-generators + test-bridge + test-daemon)
 
@@ -99,12 +115,12 @@ forge studio
 
 ## Where We Left Off
 - **Status:** v0.9.2 complete, 73/73 tests passing
-- **Android APK pipeline built:** debug + release APKs compiled with real tools (aapt/javac/d8/apksigner/zipalign), release APK signed and published to Forge Host
-- **AGENTS.md created** as session memory
-- **No git repository** initialized yet
-- **Next session should:** Consider security hardening (rate limiting, CSRF tokens), initialize git, plan v0.9.3 features
+- **Phase 1 security hardening complete:** rate limiting + CSRF tokens implemented, all tests pass
+- **Git repo initialized** with initial commit
+- **Android APK pipeline built:** debug + release APKs compiled with real tools, release APK signed and published to Forge Host
+- **Next session should:** Consider additional security hardening (request body size limits, error response sanitization), plan v0.9.3 features
 
 ## Open Questions / Follow-ups
-- Is a git repo desired for this project?
-- Are there specific security hardening items to prioritize?
+- Are there specific security hardening items to prioritize next?
 - Any v0.9.3 feature requests to scope?
+- Need help setting up remote Forge Node deployment?

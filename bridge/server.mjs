@@ -29,6 +29,17 @@ const databaseUrl=process.env.FORGE_DATABASE_URL||'';
 const allowDatabaseWrites=String(process.env.FORGE_ALLOW_DATABASE_WRITES||'false').toLowerCase()==='true';
 const allowDatabaseDestructive=String(process.env.FORGE_ALLOW_DATABASE_DESTRUCTIVE||'false').toLowerCase()==='true';
 
+const RATE_LIMIT_WINDOW_MS=Number(process.env.FORGE_RATE_LIMIT_WINDOW_MS||60000);
+const RATE_LIMIT_MAX=Number(process.env.FORGE_RATE_LIMIT_MAX||60);
+const AUTH_RATE_LIMIT_MAX=Number(process.env.FORGE_AUTH_RATE_LIMIT_MAX||10);
+const rateLimits=new Map();
+const csrfTokens=new Map();
+function rateLimitCheck(ip,isAuth=false){const now=Date.now();const key=ip+(isAuth?":auth":":api");const max=isAuth?AUTH_RATE_LIMIT_MAX:RATE_LIMIT_MAX;const entry=rateLimits.get(key)||{count:0,reset:now+RATE_LIMIT_WINDOW_MS};if(now>entry.reset)return {allowed:true,remaining:max-1,reset:now+RATE_LIMIT_WINDOW_MS};if(entry.count>=max)return {allowed:false,remaining:0,reset:entry.reset};entry.count++;rateLimits.set(key,entry);return {allowed:true,remaining:max-entry.count,reset:entry.reset}}
+function generateCsrfToken(){return randomBytes(32).toString("base64url")}
+function validateCsrfToken(req){const token=req.headers["x-forge-csrf-token"]||cookieValue(req,"forge_csrf");if(!token)return false;const stored=csrfTokens.get(token);if(!stored||stored.expires<Date.now())return false;csrfTokens.delete(token);return true}
+function isStateChanging(method){return ["POST","PUT","PATCH","DELETE"].includes(method)}
+
+
 if(!token){console.error('FORGE_BRIDGE_TOKEN is required. Run bridge/setup-termux.sh first.');process.exit(1)}
 mkdirSync(workspaceRoot,{recursive:true});
 
@@ -93,10 +104,26 @@ const server=http.createServer(async(req,res)=>{try{
   const u=new URL(req.url||'/',`http://${req.headers.host||'localhost'}`);
   if(req.method==='POST'&&u.pathname==='/bridge/session'){
     if(!localSessionAllowed(req))return json(res,403,{error:'Local Forge session requires a same-origin loopback request.'});
-    return json(res,200,{ok:true,mode:'local-session',sessionToken:localSessionSecret}, {'Set-Cookie':`forge_session=${encodeURIComponent(localSessionSecret)}; HttpOnly; SameSite=Strict; Path=/bridge/; Max-Age=43200`});
+      const csrfTok=generateCsrfToken();csrfTokens.set(csrfTok,{expires:Date.now()+43200000});
+    return json(res,200,{ok:true,mode:'local-session',sessionToken:localSessionSecret,csrfToken:csrfTok}, {'Set-Cookie':`forge_session=${encodeURIComponent(localSessionSecret)}; HttpOnly; SameSite=Strict; Path=/bridge/; Max-Age=43200`});
+  }
+  if(req.method==='GET'&&u.pathname==='/bridge/csrf-token'){
+    if(!localSessionAllowed(req))return json(res,403,{error:'CSRF token requires a same-origin loopback request.'});
+    const csrfTok=generateCsrfToken();csrfTokens.set(csrfTok,{expires:Date.now()+43200000});
+    return json(res,200,{csrfToken},{'Set-Cookie':`forge_csrf=csrfTok; HttpOnly; SameSite=Strict; Path=/bridge/; Max-Age=43200`});
   }
   if(isApi(req)&&!authenticated(req))return unauthorized(res);
+  if(isApi(req)){
+    const ip=String(req.socket?.remoteAddress||'');
+    const isAuthEndpoint=u.pathname.startsWith('/bridge/auth/');
+    const limit=rateLimitCheck(ip,isAuthEndpoint);
+    if(!limit.allowed)return json(res,429,{error:'Too many requests',retryAfter:Math.ceil((limit.reset-Date.now())/1000)});
+    if(isStateChanging(req.method)&&!isAuthEndpoint&&u.pathname!=='/bridge/session'){
+      const hasBearer=(req.headers.authorization||'').startsWith('Bearer ');
+      if(!hasBearer&&!validateCsrfToken(req))return json(res,403,{error:'CSRF token required. Get one from GET /bridge/csrf-token.'});
+    }
   if(req.method==='GET'&&u.pathname==='/bridge/health')return json(res,200,{ok:true,bridgeVersion:BRIDGE_VERSION,workspaceRoot,workspaceName:basename(workspaceRoot),host,port,capabilities:{files:true,exec:true,git:commandExists('git'),node:commandExists('node'),npm:commandExists('npm'),python:commandExists('python')||commandExists('python3'),java:commandExists('java'),gradle:commandExists('gradle'),psql:commandExists('psql'),supabase:commandExists('supabase'),databaseConfigured:Boolean(databaseUrl),databaseWrites:allowDatabaseWrites,databaseDestructive:allowDatabaseDestructive,apiGeneration:true,migrations:true,androidPlan:true,releaseVerification:true,deploymentDryRun:true,forgeHost:true,forgeNode:true,publicHttpsConfig:true,directApkDistribution:true,agentTools:true,skillProfiles:true,localSession:true,backgroundDaemon:true,termuxAutostart:true,backend:backendStatus(workspaceRoot),ai:aiStatus()}});
+  }
   if(req.method==='GET'&&u.pathname==='/bridge/files')return json(res,200,{files:listFiles().sort()});
   if(req.method==='GET'&&u.pathname==='/bridge/project')return json(res,200,projectInfo());
   if(req.method==='GET'&&u.pathname==='/bridge/tools')return json(res,200,{versions:{node:commandVersion('node'),npm:commandVersion('npm'),python:commandVersion('python')||commandVersion('python3'),git:commandVersion('git'),psql:commandVersion('psql'),supabase:commandVersion('supabase'),java:commandVersion('java','-version'),gradle:commandVersion('gradle')},environment:{androidSdk:Boolean(process.env.ANDROID_HOME||process.env.ANDROID_SDK_ROOT)}});
