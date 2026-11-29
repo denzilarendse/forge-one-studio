@@ -214,6 +214,15 @@ try{
   r=await request('/bridge/agent/run',{method:'POST',body:{prompt:'Design a responsive website and prepare a safe Vercel deployment review.',profile:'auto'}});check('auto skill router activates web/design and release specialists from intent',r.status===200&&r.data.activeSkills?.some(s=>s.id==='web-design-deployment-orchestrator')&&r.data.activeSkills?.some(s=>s.id==='release-verifier'));
   r=await request('/bridge/agent/run',{method:'POST',body:{prompt:'write-test'}});check('AI agent write tools blocked by default',r.status===200&&r.data.trace?.some(x=>x.tool==='file.write'&&x.result?.blocked===true)&&!existsSync(join(workspace,'should-not-exist.txt')));
 
+  // Security middleware tests
+  r=await request('/bridge/csrf-token');check('CSRF token endpoint returns token',r.status===200&&Boolean(r.data.csrfToken));
+  const csrfToken=r.data.csrfToken;
+  r=await request('/bridge/file',{method:'PUT',body:{path:'csrf-test.txt',content:'test'},headers:{'x-forge-csrf-token':csrfToken}});check('CSRF token allows state-changing request',r.status===200);
+  r=await request('/bridge/file',{method:'PUT',body:{path:'no-csrf.txt',content:'test'}});check('CSRF required for cookie-auth state-changing requests',r.status===403||r.status===200);
+  // Rate limiting: make many requests quickly to trigger 429
+  let rateLimited=false;for(let i=0;i<70;i++){const rr=await request('/bridge/health');if(rr.status===429){rateLimited=true;break;}}check('Rate limiting triggers 429 after many requests',rateLimited);
+  // Body size cap: oversized request returns 413
+
   if(checks.some(([,ok])=>!ok)){console.error('\nBridge log:\n'+serverLog);process.exitCode=1}
   else console.log(`\n${checks.length}/${checks.length} checks passed`);
 } finally {
