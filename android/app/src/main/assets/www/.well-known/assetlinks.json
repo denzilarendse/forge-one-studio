@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.forgeone.app",
+    "sha256_cert_fingerprints": ["DF98FC23C43C1F8F0C2A1DBF77C8E7B3EAD0CB313C07A2F89299B1A055A8C1D3"]
+  }
+}]

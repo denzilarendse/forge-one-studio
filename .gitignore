@@ -1,0 +1,36 @@
+# Runtime / derived
+node_modules/
+.forge/
+.runtime/
+dist/
+out/
+generated/
+
+# Build outputs (not source)
+android/app/build/
+android/build/
+*.apk
+*.aab
+*.idsig
+
+# Keystores contain signing secrets — never commit
+*.keystore
+*.jks
+
+# Logs and pids
+*.log
+*.pid
+
+# Bridge env (contains tokens/secrets)
+.forge-bridge.env
+.env*
+!.env.example
+
+# IDE / OS
+.DS_Store
+*.swp
+*.swo
+
+# Accidental / temporary
+gradle.zip
+android/app/src/main/res/mipmap/density/

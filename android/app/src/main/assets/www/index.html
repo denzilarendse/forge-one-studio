@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0f1c" />
+  <title>Forge One Studio</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="brand"><div class="brand-mark">F1</div><div><strong>Forge One</strong><span>One-stop app studio</span></div></div>
+      <nav class="nav" id="nav">
+        <button class="nav-item active" data-view="dashboard">Dashboard</button>
+        <button class="nav-item" data-view="builder">App Builder / IDE</button>
+        <button class="nav-item" data-view="projects">Projects</button>
+        <button class="nav-item" data-view="terminal">Terminal</button>
+        <button class="nav-item" data-view="api">API & SDK</button>
+        <button class="nav-item" data-view="database">Database</button>
+        <button class="nav-item" data-view="auth">Auth</button>
+        <button class="nav-item" data-view="storage">Storage</button>
+        <button class="nav-item" data-view="functions">Functions</button>
+        <button class="nav-item" data-view="builds">Build & Export</button>
+        <button class="nav-item" data-view="deployments">Deployments</button>
+        <button class="nav-item" data-view="agent">AI Agent</button>
+        <button class="nav-item" data-view="settings">Settings</button>
+      </nav>
+      <div class="sidebar-footer"><div class="status-dot"></div><span id="workspaceStatus">Browser workspace ready</span></div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <button class="menu-button" id="menuButton" aria-label="Open menu" aria-expanded="false">☰</button>
+        <div><div class="eyebrow">BUILD • CODE • BACKEND • TERMINAL • DEPLOY</div><h1 id="pageTitle">Dashboard</h1></div>
+        <div class="top-actions"><button class="ghost-button" id="installButton" hidden>Install app</button><button class="primary-button" data-view-jump="builder">Open IDE</button></div>
+      </header>
+
+      <main class="content">
+        <section class="view active" data-view-panel="dashboard">
+          <div class="hero-card">
+            <div><span class="pill">Forge One Studio v0.9.2</span><h2>Create an app or website from idea to code to backend to deployment.</h2><p>A single responsive workspace for UI building, source code, live preview, API/SDK generation, terminal work, backend services, builds, deployments and an AI development agent.</p></div>
+            <div class="hero-actions"><button class="primary-button" data-view-jump="builder">Start building</button><button class="secondary-button" data-view-jump="api">Create API</button></div>
+          </div>
+          <div class="stats-grid">
+            <article class="stat-card"><span>Project files</span><strong id="fileCountStat">3</strong><small>browser virtual workspace</small></article>
+            <article class="stat-card"><span>Live preview</span><strong>Ready</strong><small>HTML/CSS/JS render</small></article>
+            <article class="stat-card"><span>API → SDK</span><strong>Ready</strong><small>JS + Python starter clients</small></article>
+            <article class="stat-card"><span>Terminal</span><strong id="terminalStat">Browser mode</strong><small id="terminalStatSub">Connect the Forge Bridge for real commands</small></article>
+          </div>
+          <div class="grid-2">
+            <article class="panel"><div class="panel-head"><h3>One-stop workflow</h3><span>Vertical slice</span></div><ol class="timeline"><li class="done">Create/edit project files</li><li class="done">Live browser preview</li><li class="done">API definition + SDK generation</li><li class="done">Secure Termux execution bridge contract</li><li class="done">Backend SQL + migrations</li><li class="done">OpenAPI / SDK / server generation</li><li class="done">Android build planning + Capacitor scaffold</li><li class="done">Auth, Storage, Functions + AI agent</li><li class="done">Android API-36 + deploy dry-run + release verification</li><li class="done">Forge Host + direct APK distribution</li><li class="done">Forge Node + public domain/TLS configuration</li><li>Remote server/device verification</li></ol></article>
+            <article class="panel"><div class="panel-head"><h3>Core modules</h3><span>Unified</span></div><div class="module-list"><button data-view-jump="builder"><b>App Builder / IDE</b><span>Files, source editor and preview in one screen.</span></button><button data-view-jump="api"><b>API & SDK</b><span>Describe endpoints and generate client code.</span></button><button data-view-jump="terminal"><b>Terminal</b><span>Real Termux/local command execution when Forge Bridge is connected.</span></button><button data-view-jump="database"><b>Backend</b><span>Database, auth, storage and functions.</span></button></div></article>
+          </div>
+        </section>
+
+        <section class="view" data-view-panel="builder">
+          <div class="section-head"><div><span class="eyebrow">INTEGRATED DEVELOPMENT ENVIRONMENT</span><h2>App Builder / IDE</h2></div><div class="toolbar-actions"><button class="secondary-button" id="newFileButton">New file</button><button class="secondary-button" id="saveFileButton">Save</button><button class="primary-button" id="refreshPreviewButton">Run preview</button></div></div>
+          <div class="ide-shell">
+            <aside class="file-pane"><div class="pane-title">FILES</div><div id="fileTree" class="file-tree"></div><div class="file-actions"><button class="ghost-button small" id="exportProjectButton">Export project JSON</button></div></aside>
+            <section class="editor-pane"><div class="editor-tabs"><span id="activeFileLabel">index.html</span><span id="saveState">Saved</span></div><textarea id="codeEditor" spellcheck="false" aria-label="Code editor"></textarea></section>
+            <section class="preview-pane"><div class="preview-toolbar"><strong>LIVE PREVIEW</strong><span id="previewStatus">ready</span></div><iframe id="livePreview" title="Live preview" sandbox="allow-scripts"></iframe></section>
+          </div>
+          <p class="notice">Browser mode persists files locally. Bridge mode maps the IDE directly to a real Termux/project directory and writes actual files.</p>
+        </section>
+
+        <section class="view" data-view-panel="projects">
+          <div class="section-head"><div><span class="eyebrow">WORKSPACES</span><h2>Projects</h2></div><button class="primary-button" id="newProjectButton">New project</button></div>
+          <div class="project-card"><div><span class="pill green">Active</span><h3 id="projectNameLabel">My First Forge App</h3><p id="projectSummary">Web/PWA now • Android build target next.</p></div><div class="project-meta"><span id="projectWorkspaceMeta">Workspace: browser virtual FS</span><span id="projectGitMeta">Git: browser demo</span><span id="projectPackageMeta">Package manager: unknown</span></div></div>
+        </section>
+
+        <section class="view" data-view-panel="terminal">
+          <div class="section-head"><div><span class="eyebrow">DEVELOPER RUNTIME</span><h2>Terminal</h2></div><span class="pill amber" id="terminalModePill">Browser demo</span></div>
+          <div class="terminal-card"><div class="terminal-toolbar"><span></span><span></span><span></span><strong>forge@workspace</strong></div><div class="terminal-output" id="terminalOutput" aria-live="polite"><div>Forge One terminal</div><div>Type <b>help</b>. Connect the Forge Bridge in Settings to run real commands in Termux.</div></div><form class="terminal-input-row" id="terminalForm"><span>$</span><input id="terminalInput" autocomplete="off" spellcheck="false" placeholder="help" /></form></div>
+          <div class="grid-3 top-gap"><article class="panel"><h3>Local bridge</h3><p>Token-authenticated localhost bridge with workspace path isolation and command safety rules.</p></article><article class="panel"><h3>Cloud runner</h3><p>Optional container/VM runner for builds Android cannot perform locally.</p></article><article class="panel"><h3>CLI layer</h3><p>Forge commands for build, test, database, deployment and agent operations.</p></article></div>
+        </section>
+
+        <section class="view" data-view-panel="api">
+          <div class="section-head"><div><span class="eyebrow">API DESIGN + CODE GENERATION</span><h2>API & SDK Studio</h2></div><div class="toolbar-actions"><button class="secondary-button" id="loadApiExampleButton">Load example</button><button class="primary-button" id="generateSdkButton">Generate</button></div></div>
+          <div class="grid-2 api-grid"><article class="panel code-panel"><div class="panel-head"><h3>API definition</h3><span>Forge API Spec</span></div><textarea id="apiSpecEditor" spellcheck="false" aria-label="API definition"></textarea></article><article class="panel code-panel"><div class="panel-head"><h3>Generated output</h3><select id="sdkLanguage"><option value="openapi">OpenAPI 3.1</option><option value="sdk-javascript">JavaScript SDK</option><option value="sdk-typescript">TypeScript SDK</option><option value="sdk-python">Python SDK</option><option value="sdk-kotlin">Kotlin SDK</option><option value="sdk-dart">Dart / Flutter SDK</option><option value="sdk-swift">Swift SDK</option><option value="server-fastapi">FastAPI server</option><option value="server-express">Express server</option><option value="server-supabase-edge">Supabase Edge Function</option></select></div><textarea id="sdkOutput" spellcheck="false" readonly aria-label="Generated API output"></textarea><div class="row-actions"><button class="secondary-button" id="copySdkButton">Copy first file</button><button class="secondary-button" id="downloadSdkButton">Download first file</button><button class="secondary-button" id="writeGeneratedButton">Write to workspace</button></div><pre id="generatedFiles" class="code-readout compact">No generated files yet.</pre></article></div>
+          <div class="grid-3 top-gap"><article class="panel"><h3>OpenAPI</h3><p>Convert one Forge API definition into an OpenAPI 3.1 document for tooling and interoperability.</p></article><article class="panel"><h3>Generated SDKs</h3><p>JavaScript, TypeScript, Python, Kotlin, Dart/Flutter and Swift clients from one definition.</p></article><article class="panel"><h3>Server starters</h3><p>Generate FastAPI, Express or Supabase Edge Function starter code into the real workspace.</p></article></div>
+        </section>
+
+        <section class="view" data-view-panel="database">
+          <div class="section-head"><div><span class="eyebrow">BACKEND PLATFORM</span><h2>Database</h2></div><button class="secondary-button" id="connectDatabaseButton">Runtime status</button></div>
+          <div class="grid-4"><article class="panel"><h3>Database runtime</h3><strong class="big" id="databaseRuntimeStat">Offline</strong><p id="databaseRuntimeSub">Configure the bridge database secret.</p></article><article class="panel"><h3>Migrations</h3><strong class="big" id="migrationCountStat">0</strong><p>Version-controlled Forge or Supabase migrations in the project workspace.</p></article><article class="panel"><h3>Security</h3><strong class="big">Gated</strong><p>Read-only SQL by default; writes and destructive SQL require separate local opt-ins.</p></article></div>
+          <div class="grid-2 top-gap"><article class="panel code-panel"><div class="panel-head"><h3>SQL Editor</h3><button class="secondary-button" id="runSqlButton">Run</button></div><textarea id="sqlEditor" aria-label="SQL editor" placeholder="-- Read-only SQL works by default when FORGE_DATABASE_URL is configured.
+select now();"></textarea><pre id="sqlOutput" class="code-readout">Database bridge not connected.</pre></article><article class="panel code-panel"><div class="panel-head"><h3>Migration creator</h3><button class="secondary-button" id="refreshMigrationsButton">Refresh</button></div><label class="field-label">Migration name</label><input class="field-input" id="migrationName" placeholder="create_profiles_table" /><label class="field-label">Migration SQL</label><textarea id="migrationSql" aria-label="Migration SQL" placeholder="create table ...;"></textarea><div class="row-actions"><button class="primary-button" id="createMigrationButton">Create migration</button></div><pre id="migrationOutput" class="code-readout compact">Connect the bridge to inspect migrations.</pre></article></div>
+        </section>
+
+        <section class="view" data-view-panel="auth">
+          <div class="section-head"><div><span class="eyebrow">IDENTITY</span><h2>Authentication</h2></div><span id="authBackendPill" class="pill amber">Backend offline</span></div>
+          <div class="grid-2"><article class="panel"><h3>Supabase Auth test console</h3><p>Use a project publishable key through the local bridge. Passwords are never persisted by Forge.</p><label class="field-label">Email</label><input id="authEmail" class="field-input" type="email" autocomplete="username" placeholder="you@example.com"/><label class="field-label">Password</label><input id="authPassword" class="field-input" type="password" autocomplete="current-password" placeholder="Minimum 6 characters"/><div class="row-actions"><button class="primary-button" id="authSignInButton">Sign in</button><button class="secondary-button" id="authSignUpButton">Sign up</button><button class="secondary-button" id="authSignOutButton">Clear session</button></div></article><article class="panel"><div class="panel-head"><h3>Current user</h3><button class="secondary-button" id="authRefreshButton">Refresh</button></div><pre id="authOutput" class="code-readout">No Forge Supabase user session.</pre></article></div>
+        </section>
+        <section class="view" data-view-panel="storage">
+          <div class="section-head"><div><span class="eyebrow">FILES</span><h2>Storage</h2></div><span id="storageBackendPill" class="pill amber">Backend offline</span></div>
+          <div class="grid-2"><article class="panel"><div class="panel-head"><h3>Buckets</h3><button class="secondary-button" id="storageRefreshButton">Refresh</button></div><pre id="storageOutput" class="code-readout">Connect Forge Bridge and Supabase backend to inspect buckets.</pre></article><article class="panel"><h3>Create bucket</h3><p>This is an admin action and is disabled unless <code>FORGE_ALLOW_BACKEND_ADMIN=true</code> and a server-only Supabase secret key are configured.</p><label class="field-label">Bucket name</label><input id="storageBucketName" class="field-input" placeholder="project-assets"/><label class="checkbox-row"><input id="storageBucketPublic" type="checkbox"/> Public bucket</label><div class="row-actions"><button class="primary-button" id="storageCreateButton">Create bucket</button></div></article></div>
+        </section>
+        <section class="view" data-view-panel="functions">
+          <div class="section-head"><div><span class="eyebrow">SERVER RUNTIME</span><h2>Functions</h2></div><span id="functionsBackendPill" class="pill amber">Backend offline</span></div>
+          <div class="grid-2"><article class="panel"><div class="panel-head"><h3>Local Edge Functions</h3><button class="secondary-button" id="functionsRefreshButton">Refresh</button></div><label class="field-label">Function name</label><input id="functionName" class="field-input" placeholder="hello-world"/><label class="field-label">Auth mode</label><select id="functionAuthMode"><option value="user">Authenticated user</option><option value="public">Public / webhook</option></select><div class="row-actions"><button class="primary-button" id="functionScaffoldButton">Create scaffold</button></div><pre id="functionsOutput" class="code-readout">No local functions loaded.</pre></article><article class="panel code-panel"><div class="panel-head"><h3>Invoke remote function</h3><button class="secondary-button" id="functionInvokeButton">Invoke</button></div><label class="field-label">Function name</label><input id="functionInvokeName" class="field-input" placeholder="hello-world"/><label class="field-label">JSON body</label><textarea id="functionPayload" aria-label="Function payload">{
+  "name": "Forge One"
+}</textarea><pre id="functionInvokeOutput" class="code-readout compact">No invocation yet.</pre></article></div>
+        </section>
+
+        <section class="view" data-view-panel="builds">
+          <div class="section-head"><div><span class="eyebrow">BUILD PIPELINE</span><h2>Build & Export</h2></div><button class="primary-button" id="buildProjectButton">Inspect build readiness</button></div>
+          <div class="build-grid">
+            <article class="build-card"><span>WEB</span><h3>PWA / Static</h3><p>Export web source and use the detected project build pipeline when present.</p><button class="secondary-button" data-export="web">Export source</button></article>
+            <article class="build-card"><span>ANDROID</span><h3>API 36 readiness</h3><p>Inspect targetSdk, Java, Android SDK and Gradle wrapper against the current Google Play target requirement.</p><button class="secondary-button" id="androidReleaseStatusButton">Check release status</button></article>
+            <article class="build-card"><span>DEBUG BUILD</span><h3>APK test build</h3><p>Run <code>assembleDebug</code> only when the local Android project and toolchain are ready.</p><button class="secondary-button" id="androidDebugBuildButton">Build debug APK</button></article><article class="build-card"><span>DIRECT DISTRIBUTION</span><h3>Signed release APK</h3><p>Build <code>assembleRelease</code> with your owner-controlled signing configuration, verify the APK signature, and publish it to Forge Host for download.</p><div class="row-actions"><button class="secondary-button" id="androidReleaseApkButton">Build release APK</button><button class="secondary-button" id="publishApkButton">Publish APK</button></div></article>
+            <article class="build-card"><span>APP LINKS</span><h3>Digital Asset Links</h3><p>Generate <code>assetlinks.json</code> from your app ID and signing-certificate SHA-256 fingerprint.</p><button class="secondary-button" id="assetLinksButton">Generate assetlinks</button></article>
+            <article class="build-card"><span>ANDROID CONFIG</span><h3>Capacitor scaffold</h3><p>Create owner-controlled app ID, app name and webDir configuration without signing secrets.</p><button class="secondary-button" id="androidScaffoldButton">Create scaffold</button></article>
+            <article class="build-card"><span>ANDROID PLAN</span><h3>Capacitor commands</h3><p>Inspect installed Capacitor version and exact local project/toolchain state.</p><button class="secondary-button" id="androidPlanButton">Inspect Android</button></article>
+          </div>
+          <div class="grid-2 top-gap"><article class="panel"><div class="panel-head"><h3>Build definition</h3><span>forge.project.json</span></div><pre id="buildDefinition" class="code-readout"></pre></article><article class="panel"><div class="panel-head"><h3>Android / release output</h3><span>API 36</span></div><pre id="androidPlanOutput" class="code-readout">Connect Forge Bridge and inspect Android readiness.</pre></article></div>
+        </section>
+
+        <section class="view" data-view-panel="deployments">
+          <div class="section-head"><div><span class="eyebrow">RELEASE</span><h2>Deployments & Release Gate</h2></div><button class="primary-button" id="releaseCheckButton">Run release check</button></div>
+          <div class="grid-4">
+            <article class="panel"><div class="panel-head"><h3>Forge Host</h3><span>Primary</span></div><p>Self-host versioned static/PWA releases and APK downloads without Netlify, Vercel or an app store.</p><div class="row-actions"><button class="secondary-button" id="forgeHostStatusButton">Inspect Forge Host</button><button class="secondary-button" id="forgeHostStartButton">Start local host</button></div></article>
+            <article class="panel"><div class="panel-head"><h3>Publish website/PWA</h3><span>Versioned</span></div><p>Publish the detected build output into Forge Host. Every release is retained for rollback.</p><button class="secondary-button" id="forgePublishSiteButton">Publish to Forge Host</button></article>
+            <article class="panel"><div class="panel-head"><h3>Forge Node</h3><span>Independent HTTPS</span></div><p>Prepare a public domain on a Linux server you control. Forge generates Caddy automatic-HTTPS configuration and service files while keeping Forge Bridge private.</p><label class="field-label">Public domain</label><input class="field-input" id="forgeNodeDomain" placeholder="app.example.com" autocomplete="off" /><label class="field-label">Primary site slug</label><input class="field-input" id="forgeNodeSite" placeholder="my-app" autocomplete="off" /><div class="row-actions"><button class="secondary-button" id="forgeNodePrepareButton">Prepare HTTPS node</button><button class="secondary-button" id="forgeNodeCheckButton">Check DNS</button></div></article>
+            <article class="panel"><div class="panel-head"><h3>External compatibility</h3><span>Optional</span></div><p>Vercel and Netlify remain optional compatibility targets, not dependencies.</p><div class="row-actions"><button class="secondary-button" id="deployStatusButton">Inspect providers</button><button class="secondary-button" id="vercelDryRunButton">Vercel dry-run</button><button class="secondary-button" id="netlifyDryRunButton">Netlify dry-run</button></div></article>
+          </div>
+          <div class="grid-2 top-gap"><article class="panel"><div class="panel-head"><h3>Deployment evidence</h3><span>Safe first</span></div><pre id="deploymentOutput" class="code-readout">Connect Forge Bridge to inspect deployment providers.</pre></article><article class="panel"><div class="panel-head"><h3>Release decision</h3><span id="releaseDecisionPill" class="pill amber">Not checked</span></div><pre id="releaseOutput" class="code-readout">Release verification has not run.</pre></article></div>
+          <p class="notice">Forge v0.9.2 adds Forge Node configuration for a public domain and automatic HTTPS on infrastructure you control. Forge Host remains the public content process; the privileged Forge Bridge stays private and is never placed behind the public proxy.</p>
+        </section>
+
+        <section class="view" data-view-panel="agent">
+          <div class="section-head"><div><span class="eyebrow">AGENTIC WORKBENCH + SPECIALISTS</span><h2>Forge Agent</h2></div><span id="agentStatusPill" class="pill amber">AI not configured</span></div>
+          <div class="grid-2">
+            <article class="panel"><div class="panel-head"><h3>Operating profile</h3><span>Skill router</span></div><label class="field-label" for="agentProfile">Profile</label><select class="field-input" id="agentProfile"><option value="auto">Auto — choose specialists from the task</option><option value="workbench">Workbench — general operator</option><option value="coding">Coding — repo + implementation</option><option value="design">Design + Web — UI + responsive + deployment</option><option value="backend">Backend — API + DB + Supabase/MCP</option><option value="mobile">Android / Mobile — Termux + Capacitor + release</option><option value="release">Release — deploy + verification gate</option></select><p class="notice">Auto always starts with Agentic Workbench and Denzil Super Coding Expert, then adds specialist skills when the task requires them.</p></article>
+            <article class="panel"><div class="panel-head"><h3>Integrated skill stack</h3><button class="secondary-button" id="loadAgentSkillsButton">Refresh skills</button></div><pre id="agentSkillsOutput" class="code-readout compact">Connect Forge Bridge to load the integrated specialist registry.</pre></article>
+          </div>
+          <div class="agent-layout top-gap"><article class="panel agent-panel"><div class="agent-message assistant"><b>Agentic Workbench</b><p>Describe the outcome you want. Forge will inspect the real project, choose your specialist skills, use the shared safe tool gateway, repair failures and report evidence. Model API keys stay on the local bridge and write tools remain owner-controlled.</p></div><form class="agent-input" id="agentForm"><textarea id="agentInput" placeholder="Example: take over this project, fix the build and verify the Android release gates."></textarea><button class="primary-button" type="submit">Run task</button></form><div id="agentTranscript"></div></article><article class="panel"><div class="panel-head"><h3>Agent tool gateway</h3><button class="secondary-button" id="loadAgentToolsButton">Load tools</button></div><pre id="agentToolsOutput" class="code-readout compact">Connect the bridge to load available tools.</pre><div class="toggle-row"><span>Read project/files</span><b>On</b></div><div class="toggle-row"><span>Edit project files</span><b>Policy</b></div><div class="toggle-row"><span>Terminal + database</span><b>Gated</b></div><div class="toggle-row"><span>Production deploy</span><b>Ask</b></div><div class="toggle-row"><span>Destructive actions</span><b>Ask / block</b></div></article></div>
+        </section>
+
+        <section class="view" data-view-panel="settings">
+          <div class="section-head"><div><span class="eyebrow">CONFIGURATION</span><h2>Settings</h2></div></div>
+          <div class="grid-2">
+            <article class="panel">
+              <div class="panel-head"><h3>Forge Bridge</h3><span id="bridgeStatus" class="pill amber">Disconnected</span></div>
+              <p>Forge Bridge can run as a background Termux daemon. After setup, <code>forge studio</code> starts or reuses that daemon and connects with a secure localhost session automatically. No token copy/paste is normally required; the bearer token remains only as a fallback for advanced or external clients.</p>
+              <label class="field-label">Bridge URL</label><input class="field-input" id="bridgeUrl" value="http://127.0.0.1:38791" autocomplete="off" />
+              <label class="field-label">Bridge token <span class="muted">(optional fallback)</span></label><input class="field-input" id="bridgeToken" type="password" placeholder="Optional bearer token for manual/external connection" autocomplete="off" />
+              <div class="row-actions"><button class="primary-button" id="connectBridgeButton">Connect / repair connection</button><button class="secondary-button" id="disconnectBridgeButton">Disconnect</button></div>
+              <pre id="bridgeDetails" class="code-readout">Not connected.</pre>
+            </article>
+            <article class="panel">
+              <h3>Backend + AI runtime</h3><p>PostgreSQL, Supabase Auth/Storage/Functions, API generation, Android planning and the AI provider all use the local bridge so secrets do not enter browser storage.</p>
+              <div class="toggle-row"><span>Project filesystem</span><b id="fsModeLabel">Browser</b></div>
+              <div class="toggle-row"><span>Terminal execution</span><b id="termModeLabel">Demo</b></div>
+              <div class="toggle-row"><span>Database</span><b id="dbModeLabel">Not connected</b></div>
+              <div class="toggle-row"><span>Supabase services</span><b id="backendModeLabel">Not configured</b></div>
+              <div class="toggle-row"><span>AI model</span><b id="aiModeLabel">Not configured</b></div>
+              <div class="toggle-row"><span>Cloud runner</span><b>Optional</b></div>
+              <pre id="serviceRuntimeDetails" class="code-readout compact">Backend and AI status will appear after the bridge connects.</pre>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div class="scrim" id="scrim"></div><div class="toast" id="toast"></div>
+  <script src="./app.js?v=092"></script>
+</body>
+</html>

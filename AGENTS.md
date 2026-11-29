@@ -1,0 +1,110 @@
+# Forge One Studio — Agent Memory (AGENTS.md)
+
+## Project Identity
+- **Name:** Forge One Studio
+- **Version:** v0.9.2
+- **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
+- **Type:** Android-first, one-stop development studio (Termux + Node.js)
+- **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
+
+## What Forge One Does
+- Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
+- Android debug/release APK builds (Capacitor), APK signing verification, direct APK distribution
+- Supabase Auth/Storage/Edge Functions integration (local bridge-side)
+- AI provider + Agentic Workbench with specialist skill routing (agent writes disabled by default)
+- Self-hosted public deployment: Forge Node generates Caddy auto-HTTPS + systemd config, SSH/rsync deploy plan (remote deploy disabled by default)
+- Versioned Forge Host publication, rollback, APK registry, SHA-256 checksums, `/.well-known/forge-app.json` app feed
+
+## Key Files & Roles
+| File | Role |
+|------|------|
+| `app.js` | Frontend SPA (dashboard, builder, terminal, builds, deployments, agent, settings) |
+| `index.html` | Main PWA HTML shell |
+| `styles.css` | All styling |
+| `manifest.webmanifest` | PWA manifest |
+| `service-worker.js` | Offline cache |
+| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving |
+| `bridge/forge.mjs` | CLI wrapper (`forge doctor`, `forge studio`, `forge bridge`, `forge node`, `forge android`, etc.) |
+| `bridge/ai.mjs` | AI provider client + Agentic Workbench agent loop |
+| `bridge/backend.mjs` | Supabase Auth/Storage/Functions client |
+| `bridge/release.mjs` | Android build/release status, APK publish, release checks, Vercel/Netlify dry-run |
+| `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) |
+| `bridge/forge-node.mjs` | Forge Node config: domain, Caddyfile, systemd, deploy plan |
+| `bridge/generators.mjs` | API spec → OpenAPI/SDK (JS/TS/Py/Kotlin/Dart/Swift) + server (FastAPI/Express/Supabase Edge) |
+| `bridge/skills.mjs` | Skill catalog + profiles + specialist routing |
+| `bridge/setup-termux.sh` | First-run config, env file, `forge` CLI install, token generation |
+| `bridge/forge-daemon.sh` | Background daemon start/stop/restart/status/logs |
+| `bridge/forge-autostart.sh` | Termux:Boot entry install/remove/status |
+| `bridge/start-termux.sh` | Simple daemon starter |
+| `bridge/test-bridge.mjs` | 64 integration checks |
+| `bridge/test-daemon.mjs` | 9 daemon/autostart checks |
+| `bridge/test-generators.mjs` | 10 generator target checks |
+| `README.md` | User documentation |
+| `TEST_RESULTS.md` | 73/73 checks passing evidence |
+| `SKILL_STACK.md` | Agentic Workbench skill architecture |
+| `Handover of forge v0.9.2.txt` | Full project handover (1862 lines) |
+| `forge-android.json` | Android app config (appId, SDK versions, signing) |
+| `android/build.gradle` | Gradle project config (top-level) |
+| `android/app/build.gradle` | App module Gradle config |
+| `android/AndroidManifest.xml` | App manifest |
+| `android/build-apk.sh` | Real APK build script (aapt + javac + d8 + apksigner + zipalign, no Gradle required) |
+| `android/app/src/main/` | Android source (Java, res, assets) |
+
+## Android Build Pipeline (Real Tools)
+**Available tools:** Node, Java (javac), keytool, apksigner, zipalign, aapt, d8 (dex compiler), android-36 platform
+
+**Build commands:**
+```bash
+# Debug APK
+cd android && bash build-apk.sh debug
+
+# Release APK (requires FORGE_ALLOW_RELEASE_BUILD=true)
+cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release
+
+# Output: android/app/build/outputs/apk/{debug,release}/app-{debug,release}.apk
+```
+
+**Signing:**
+- Debug keystore: `android/app/forge-debug.keystore` (auto-generated)
+- Release keystore: `android/app/forge-release.keystore` (alias: forgeone, 10000-day validity)
+- Release cert SHA-256: `DF98FC23C43C1F8F0C2A1DBF77C8E7B3EAD0CB313C07A2F89299B1A055A8C1D3`
+
+**Published release APK:** `/downloads/20261129203302-f69dfc-Forge-One-Studio-release.apk` (SHA-256: `e50f64576d8a33ff7f4e1f41d0f4c3ddd59204e0fd2c316aca8a3033425b7d34`)
+
+## Security Defaults (Do Not Weaken)
+- Forge Bridge binds to `127.0.0.1` only
+- Local session: HTTP-only `SameSite=Strict` cookie or bearer token fallback
+- Path isolation: all file ops restricted to `FORGE_WORKSPACE_ROOT`
+- `FORGE_ALLOW_DANGEROUS=false` — destructive shell blocked
+- `FORGE_ALLOW_DATABASE_WRITES=false` / `FORGE_ALLOW_DATABASE_DESTRUCTIVE=false`
+- `FORGE_AGENT_ALLOW_WRITES=false` — agent write tools blocked by default
+- `FORGE_ALLOW_RELEASE_BUILD=false` — unsigned APK publication blocked (set true only after owner-controlled signing)
+- `FORGE_ALLOW_REMOTE_DEPLOY=false` — remote production deployment blocked
+- Secrets omitted from status APIs
+
+## Test Status
+- **73/73 checks passing** (64 bridge/integration + 9 daemon/autostart)
+- Test harness uses fake local Supabase, AI, Vercel, Netlify, Android-signing tools — no real production credentials
+- Run tests: `cd bridge && npm test` (runs test-generators + test-bridge + test-daemon)
+
+## Quick Start (Termux)
+```bash
+cd ~/forge-workspace/forge-one-studio-v0.9.2
+pkg install nodejs -y
+bash bridge/setup-termux.sh
+forge doctor
+forge studio
+# Opens http://127.0.0.1:38791/
+```
+
+## Where We Left Off
+- **Status:** v0.9.2 complete, 73/73 tests passing
+- **Android APK pipeline built:** debug + release APKs compiled with real tools (aapt/javac/d8/apksigner/zipalign), release APK signed and published to Forge Host
+- **AGENTS.md created** as session memory
+- **No git repository** initialized yet
+- **Next session should:** Consider security hardening (rate limiting, CSRF tokens), initialize git, plan v0.9.3 features
+
+## Open Questions / Follow-ups
+- Is a git repo desired for this project?
+- Are there specific security hardening items to prioritize?
+- Any v0.9.3 feature requests to scope?

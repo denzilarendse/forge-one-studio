@@ -1,0 +1,18 @@
+{
+  "appId": "com.forgeone.app",
+  "appName": "Forge One Studio",
+  "packageName": "com.forgeone.app",
+  "versionCode": 1,
+  "versionName": "0.9.2",
+  "targetSdk": 36,
+  "compileSdk": 36,
+  "minSdk": 24,
+  "signing": {
+    "keystore": "android/app/forge-release.keystore",
+    "keyAlias": "forgeone",
+    "storePasswordEnv": "FORGE_KEYSTORE_PASSWORD",
+    "keyPasswordEnv": "FORGE_KEY_PASSWORD"
+  },
+  "webDir": "www",
+  "buildType": "release"
+}

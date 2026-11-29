@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.forgeone.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.forgeone.app"
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName "0.9.2"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    sourceSets {
+        main {
+            assets {
+                srcDirs = ['assets/www']
+            }
+        }
+    }
+}
+
+signingConfigs {
+    debug {
+        storeFile file("../forge-debug.keystore")
+        storePassword "android"
+        keyAlias "androiddebugkey"
+        keyPassword "android"
+    }
+    release {
+        storeFile file(System.env.FORGE_KEYSTORE_PATH ?: "../forge-release.keystore")
+        storePassword System.env.FORGE_KEYSTORE_PASSWORD ?: ""
+        keyAlias System.env.FORGE_KEY_ALIAS ?: "forgeone"
+        keyPassword System.env.FORGE_KEY_PASSWORD ?: ""
+    }
+}
+
+dependencies {
+    // No external dependencies — uses native Android framework only
+}
