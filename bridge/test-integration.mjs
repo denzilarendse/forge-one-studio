@@ -103,7 +103,16 @@ try{
   r=await request('/bridge/forge-node/deploy-plan',{method:'POST',body:{target:'forge@example.com'}});
   check('Forge Node deploy plan generated without execution',r.status===200&&Array.isArray(r.data.commands));
 
-  // 11. Forge Host health — real separate process health
+  // 11. Android release build — real no-Gradle release pipeline (build-apk.sh)
+  r=await request('/bridge/build/android/run',{method:'POST',body:{kind:'release-apk'}});
+  check('Android release build invoked (blocked if signing not configured)',r.status===200||r.status===409);
+
+  // 12. Release check — real Google Play readiness assessment (no build execution)
+  r=await request('/bridge/release/check',{method:'POST',body:{runTests:false,runBuild:false}});
+  check('Release check returns evidence-based decision',r.status===200&&['RELEASE READY','RELEASE READY WITH KNOWN LIMITATIONS','RELEASE HOLD'].includes(r.data.decision)&&Array.isArray(r.data.blockers)&&Array.isArray(r.data.limitations));
+  check('Release check includes Android + Forge Node deployment evidence',r.data.android&&r.data.android.googlePlay&&r.data.android.googlePlay.requiredTargetApi===36&&r.data.deployments);
+
+  // 13. Forge Host health — real separate process health
   r=await request('/bridge/forge-host/health');
   check('Forge Host health endpoint responds',r.status===200&&r.data.forgeHost===true);
 

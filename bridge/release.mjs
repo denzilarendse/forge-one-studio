@@ -53,7 +53,20 @@ export async function androidBuild(root,{kind='debug'}={}){
   if(!['debug','release-apk','release-aab'].includes(kind))throw new Error('Android build kind must be debug, release-apk or release-aab.');
   const status=androidReleaseStatus(root);
   if(!status.hasAndroid)return {blocked:true,error:'Android project is not generated yet.',status};
-  if(!status.toolchain.gradleWrapper)return {blocked:true,error:'android/gradlew is missing.',status};
+
+  // No-Gradle real build pipeline (build-apk.sh): preferred on Termux/Android.
+  const buildApk=join(root,'android','build-apk.sh');
+  if(existsSync(buildApk)){
+    const releaseKind=kind==='release-apk'?'release':kind==='release-aab'?'release':kind;
+    if(releaseKind==='release'&&!allowReleaseBuild)return {blocked:true,error:'Release builds are disabled. Set FORGE_ALLOW_RELEASE_BUILD=true locally only after owner-controlled signing configuration is ready.',status};
+    const result=await run(root,`bash ${buildApk} ${releaseKind}`);
+    const outDir=join(root,'android','app','build','outputs','apk',releaseKind);
+    const outputPath=existsSync(join(outDir,`app-${releaseKind}.apk`))?join(outDir,`app-${releaseKind}.apk`):null;
+    return {kind,command:`bash android/build-apk.sh ${releaseKind}`,result,outputPath,status:androidReleaseStatus(root),noGradle:true};
+  }
+
+  // Gradle fallback
+  if(!status.toolchain.gradleWrapper)return {blocked:true,error:'android/gradlew is missing and android/build-apk.sh is not present.',status};
   if(!status.toolchain.java)return {blocked:true,error:'Java is not available in PATH.',status};
   if(!status.toolchain.androidSdk)return {blocked:true,error:'ANDROID_HOME or ANDROID_SDK_ROOT is not configured.',status};
   if((kind==='release-apk'||kind==='release-aab')&&!allowReleaseBuild)return {blocked:true,error:'Release builds are disabled. Set FORGE_ALLOW_RELEASE_BUILD=true locally only after owner-controlled signing configuration is ready.',status};

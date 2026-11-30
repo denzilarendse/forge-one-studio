@@ -1,6 +1,6 @@
-#!/data/data/com.termux/files/usr/bin/bash
+#!/usr/bin/env bash
 # Forge One Studio — Real APK Build Script (no Gradle required)
-# Uses: aapt, javac, d8, apksigner, zipalign, keytool, zip
+# Uses: aapt, javac, d8, apksigner, zipalign, keytool, zip, sha256sum, stat
 set -euo pipefail
 
 ANDROID_ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -8,30 +8,72 @@ APP_DIR="$ANDROID_ROOT/app"
 RES_DIR="$APP_DIR/src/main/res"
 ASSETS_DIR="$APP_DIR/src/main/assets"
 MANIFEST="$APP_DIR/src/main/AndroidManifest.xml"
-ANDROID_JAR="/data/data/com.termux/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs/root/Android/Sdk/platforms/android-36/android.jar"
-D8="/data/data/com.termux/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs/root/Android/Sdk/cmdline-tools/latest/bin/d8"
-ZIPALIGN="/data/data/com.termux/files/usr/bin/zipalign"
-APKSIGNER="/data/data/com.termux/files/usr/bin/apksigner"
-AAPT="/data/data/com.termux/files/usr/bin/aapt"
-JAVAC="/data/data/com.termux/files/usr/bin/javac"
-KEYTOOL="/data/data/com.termux/files/usr/bin/keytool"
 
 BUILD_TYPE="${1:-debug}"
+
+# ---- Tool discovery (dynamic, no hardcoded proot paths) ----
+# Allow owner overrides via env, then fall back to PATH discovery.
+find_tool() {
+  local name="$1"
+  local override_var
+  override_var="FORGE_ANDROID_TOOL_$(echo "$name" | tr 'a-z-' 'A-Z_')"
+  if [ -n "${!override_var:-}" ] && [ -x "${!override_var}" ]; then
+    echo "${!override_var}"
+    return 0
+  fi
+  if command -v "$name" >/dev/null 2>&1; then
+    command -v "$name"
+    return 0
+  fi
+  echo ""
+}
+
+ANDROID_JAR="${FORGE_ANDROID_JAR:-}"
+if [ -z "$ANDROID_JAR" ]; then
+  for cand in \
+    "${ANDROID_HOME:-}/platforms/android-36/android.jar" \
+    "${ANDROID_SDK_ROOT:-}/platforms/android-36/android.jar" \
+    "/data/data/com.termux/files/usr/var/lib/proot-distro/containers/ubuntu/rootfs/root/Android/Sdk/platforms/android-36/android.jar" \
+    "$HOME/Android/Sdk/platforms/android-36/android.jar"; do
+    if [ -f "$cand" ]; then ANDROID_JAR="$cand"; break; fi
+  done
+fi
+
+AAPT="$(find_tool aapt)"
+JAVAC="$(find_tool javac)"
+D8="$(find_tool d8)"
+ZIPALIGN="$(find_tool zipalign)"
+APKSIGNER="$(find_tool apksigner)"
+KEYTOOL="$(find_tool keytool)"
+ZIP="$(find_tool zip)"
+SHA256SUM="$(find_tool sha256sum)"
+STAT="$(find_tool stat)"
 
 echo "=== Forge One Studio APK Build ==="
 echo "Build type: $BUILD_TYPE"
 echo "Android root: $ANDROID_ROOT"
 
-# Verify required tools
+# ---- Verify required tools ----
 echo "[0/8] Verifying build tools..."
-for tool in "$AAPT" "$JAVAC" "$D8" "$ZIPALIGN" "$APKSIGNER" "$KEYTOOL" "zip"; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    echo "ERROR: Required tool not found: $tool"
-    exit 1
+missing=0
+for tool_name in aapt javac d8 zipalign apksigner keytool zip sha256sum stat; do
+  tool_var=$(echo "$tool_name" | tr 'a-z' 'A-Z')
+  tool_val="${!tool_var}"
+  if [ -z "$tool_val" ]; then
+    echo "ERROR: Required tool not found: $tool_name"
+    missing=1
+  else
+    echo "  $tool_name -> $tool_val"
   fi
 done
-if [ ! -f "$ANDROID_JAR" ]; then
-  echo "ERROR: Android platform jar not found: $ANDROID_JAR"
+if [ -z "$ANDROID_JAR" ] || [ ! -f "$ANDROID_JAR" ]; then
+  echo "ERROR: Android platform jar not found (set FORGE_ANDROID_JAR)."
+  missing=1
+else
+  echo "  android.jar -> $ANDROID_JAR"
+fi
+if [ "$missing" -ne 0 ]; then
+  echo "Install missing tools or set FORGE_ANDROID_TOOL_<NAME> env overrides."
   exit 1
 fi
 echo "All build tools available."
@@ -71,11 +113,10 @@ echo "[3/8] Converting to dex with d8..."
   "$ANDROID_ROOT/build/obj/classes/com/forgeone/app/R.class" \
   2>&1
 
-# 4. Stage assets (preserve www/ subdirectory so WebView loads file:///android_asset/www/index.html)
+# 4. Stage assets
 echo "[4/8] Staging assets..."
 mkdir -p "$ANDROID_ROOT/build/assets-staged/www"
 cp -r "$ASSETS_DIR/www"/* "$ANDROID_ROOT/build/assets-staged/www/" 2>/dev/null || true
-# Handle .well-known separately (aapt skips dot-prefixed dirs — copy after packaging)
 if [ -d "$ASSETS_DIR/www/.well-known" ]; then
   mkdir -p "$ANDROID_ROOT/build/assets-staged/www/.well-known"
   cp -r "$ASSETS_DIR/www/.well-known"/* "$ANDROID_ROOT/build/assets-staged/www/.well-known/" 2>/dev/null || true
@@ -91,16 +132,14 @@ echo "[5/8] Packaging unsigned APK..."
   -A "$ANDROID_ROOT/build/assets-staged" \
   2>&1
 
-# Add classes.dex to the APK
 echo "[5b/8] Adding classes.dex to APK..."
 cd "$ANDROID_ROOT/build/dex"
-zip -r "$ANDROID_ROOT/build/apk/app-raw.apk" classes.dex 2>&1
+"$ZIP" -r "$ANDROID_ROOT/build/apk/app-raw.apk" classes.dex 2>&1
 
-# Add .well-known assets (aapt skips dot-prefixed dirs)
 if [ -d "$ANDROID_ROOT/build/assets-staged/www/.well-known" ]; then
   echo "[5c/8] Adding .well-known assets..."
   cd "$ANDROID_ROOT/build/assets-staged/www"
-  zip -r "$ANDROID_ROOT/build/apk/app-raw.apk" .well-known/ 2>&1
+  "$ZIP" -r "$ANDROID_ROOT/build/apk/app-raw.apk" .well-known/ 2>&1
 fi
 
 # 6. Align APK
@@ -117,35 +156,45 @@ OUTPUT_APK="$OUTPUT_DIR/app-${BUILD_TYPE}.apk"
 mkdir -p "$OUTPUT_DIR"
 
 if [ "$BUILD_TYPE" = "release" ]; then
+  if [ ! -f "$KEYSTORE" ]; then
+    echo "ERROR: Release keystore not found at $KEYSTORE"
+    echo "Create it first (owner-controlled): keytool -genkeypair -v -keystore $KEYSTORE -alias forgeone ..."
+    exit 1
+  fi
   "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias forgeone --ks-pass pass:ForgeOne2026! --key-pass pass:ForgeOne2026! --out "$OUTPUT_APK" "$ANDROID_ROOT/build/out/app-${BUILD_TYPE}-aligned.apk" 2>&1
 else
   if [ ! -f "$DEBUG_KEYSTORE" ]; then
     "$KEYTOOL" -genkeypair -v -keystore "$DEBUG_KEYSTORE" -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US" 2>&1
   fi
-  "$APKSIGNER" sign --ks "$DEBUG_KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$OUTPUT_APK" "$ANDROID_ROOT/build/out/app-${BUILD_TYPE}-aligned.apk" 2>&1
+  "$APKSIGNER" sign --ks "$DEBUG_KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass android --out "$OUTPUT_APK" "$ANDROID_ROOT/build/out/app-${BUILD_TYPE}-aligned.apk" 2>&1
 fi
 
 # 8. Verify and generate checksums
 echo "[8/8] Verifying signature and generating checksums..."
 "$APKSIGNER" verify --print-certs "$OUTPUT_APK" 2>&1
 
-# SHA-256 checksum
-SHA256=$(sha256sum "$OUTPUT_APK" | awk '{print $1}')
+SHA256=$("$SHA256SUM" "$OUTPUT_APK" | awk '{print $1}')
 echo "$SHA256  $OUTPUT_APK" > "$OUTPUT_DIR/app-${BUILD_TYPE}.apk.sha256"
 
-# Build info
 BUILD_INFO="$OUTPUT_DIR/build-info.json"
-cat > "$BUILD_INFO" << BUILDEOF
+cat > "$BUILD_INFO" << 'INNERBUILDEOF'
 {
-  "buildType": "$BUILD_TYPE",
-  "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-  "apk": "app-${BUILD_TYPE}.apk",
-  "sha256": "$SHA256",
-  "size": $(stat -c%s "$OUTPUT_APK"),
+  "buildType": "BUILD_TYPE_PLACEHOLDER",
+  "timestamp": "TIMESTAMP_PLACEHOLDER",
+  "apk": "APK_PLACEHOLDER",
+  "sha256": "SHA256_PLACEHOLDER",
+  "size": SIZE_PLACEHOLDER,
   "builder": "forge-one-studio-v0.9.3",
   "tools": { "aapt": true, "javac": true, "d8": true, "apksigner": true, "zipalign": true }
 }
-BUILDEOF
+INNERBUILDEOF
+
+# Substitute placeholders in build-info.json
+sed -i "s|BUILD_TYPE_PLACEHOLDER|$BUILD_TYPE|g" "$BUILD_INFO"
+sed -i "s|TIMESTAMP_PLACEHOLDER|$(date -u +%Y-%m-%dT%H:%M:%SZ)|g" "$BUILD_INFO"
+sed -i "s|APK_PLACEHOLDER|app-${BUILD_TYPE}.apk|g" "$BUILD_INFO"
+sed -i "s|SHA256_PLACEHOLDER|$SHA256|g" "$BUILD_INFO"
+sed -i "s|SIZE_PLACEHOLDER|$("$STAT" -c%s "$OUTPUT_APK")|g" "$BUILD_INFO"
 
 echo ""
 echo "=== BUILD COMPLETE ==="

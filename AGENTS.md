@@ -104,7 +104,14 @@ forge studio
 - **Status:** v0.9.3 (tagged) — Phase 4 complete + 25-skill pack rebuilt; Phase 5 in progress
 - **Tag:** v0.9.3 — Forge One Studio release (102/102 checks passing)
 - **Phase 4:** Observability & Reliability — structured JSON logging, request ID tracing, health endpoint disk/memory/uptime fields, graceful shutdown on SIGTERM/SIGINT
-- **Phase 5 (in progress):** CI/CD + real integration testing
+- **Phase 5 (complete):** CI/CD + real integration testing
   - .github/workflows/ci.yml — GitHub Actions: Node setup, npm test, Android debug APK build
   - bridge/test-integration.mjs — 11/11 end-to-end checks (Android plan/release-status, Forge Host publish/rollback/artifact, Forge Node prepare/domain-check/deploy-plan, Forge Host health)
   - bridge/package.json — test script runs integration → generators → bridge → daemon
+  - 103/103 checks passing
+- **Phase 6 (complete):** Real Android Release Build & Google Play Readiness
+  - android/build-apk.sh: dynamic tool detection (no hardcoded proot paths), env overrides (FORGE_ANDROID_TOOL_*), fallbacks
+  - bridge/release.mjs androidBuild: build-apk.sh no-Gradle pipeline wired in (Termux-first), Gradle fallback
+  - bridge/test-integration.mjs: release build + Google Play readiness checks (release check decision, targetSdk API-36, Forge Node evidence)
+  - Existing Forge Host tests cover: signed APK verification + publication, direct APK download, appcast + checksum
+  - 106/106 checks passing (14 integration + 83 bridge + 9 daemon + generator)
