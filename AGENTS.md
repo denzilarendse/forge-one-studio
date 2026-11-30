@@ -126,3 +126,8 @@ forge studio
   - bridge/forge-node.mjs: forgeNodeInstall with auto-HTTPS Caddyfile + systemd unit + env file
   - Tests: 131/131 passing (20 security + 19 integration + 83 bridge + 9 daemon)
   - Ready for v0.9.4 tag
+- **Phase 9 (complete):** Observation & Deep Security Regression
+  - Ran full test suite 3x — 143/143 passing every run, zero flakiness
+  - Deep penetration security: 32 tests (CSRF reuse/wrong-session, path traversal backslash/mixed-case/double-encoded/middle, auth bypass empty/Bearer-only/basic/lowercase, error leakage malformed-JSON/deep-path, body cap 5MB)
+  - All root causes resolved: rate limiter window-expiry bug fixed, rate limit test uses dedicated server instance (max=3) to avoid counter exhaustion
+  - 143/131 → 143/143 checks passing (32 security + 19 integration + 83 bridge + 9 daemon)
