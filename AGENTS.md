@@ -2,11 +2,11 @@
 
 ## Project Identity
 - **Name:** Forge One Studio
-- **Version:** v0.9.3 Phase 1 (in progress)
+- **Version:** v0.9.3 Phase 2 (in progress)
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
 - **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
-- **Git:** Initialized, 4 commits on branch `master`
+- **Git:** Initialized, 5 commits on branch `master`
 
 ## What Forge One Does
 - Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
@@ -29,7 +29,7 @@
 | `bridge/ai.mjs` | AI provider client + Agentic Workbench agent loop |
 | `bridge/backend.mjs` | Supabase Auth/Storage/Functions client |
 | `bridge/release.mjs` | Android build/release status, APK publish, release checks |
-| `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) |
+| `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) — **has gzip compression + access logging** |
 | `bridge/forge-node.mjs` | Forge Node config: domain, Caddyfile, systemd, deploy plan |
 | `bridge/generators.mjs` | API spec → OpenAPI/SDK + server generation |
 | `bridge/skills.mjs` | Skill catalog + profiles + specialist routing |
@@ -68,7 +68,7 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release  # Releas
 - `FORGE_AGENT_ALLOW_WRITES=false`, `FORGE_ALLOW_RELEASE_BUILD=false`, `FORGE_ALLOW_REMOTE_DEPLOY=false`
 - Secrets omitted from status APIs
 
-### Security Hardening (v0.9.3 Phase 1)
+### Security Hardening
 **Rate Limiting:** 60 req/min API, 10 req/min auth, per IP, separate counters
 **CSRF Protection:** Token via `GET /bridge/csrf-token`, required for cookie-auth state-changing requests
 **CSP Headers:** API (`default-src 'none'`), Static (`default-src 'self'`)
@@ -76,9 +76,11 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release  # Releas
 **Error Sanitization:** No path/stack trace leakage
 **Body Size Cap:** 1MB default, configurable via `FORGE_MAX_REQUEST_BODY_BYTES`
 **Forge Host Health:** `GET /bridge/forge-host/health`
+**Forge Host Gzip:** Compression for `.html`, `.css`, `.js`, `.json`, `.svg`, `.txt`, `.xml`, `.webmanifest` when `Accept-Encoding: gzip`
+**Forge Host Access Log:** Written to `.forge/host/access.log` with timestamp, method, path, status, duration, client IP
 
 ## Test Status
-- **77/77 checks passing** (68 bridge + 9 daemon + 10 generator)
+- **87/87 checks passing** (68 bridge + 9 daemon + 10 generator)
 - Run tests: `cd bridge && npm test`
 
 ## Quick Start (Termux)
@@ -91,7 +93,7 @@ forge studio
 ```
 
 ## Where We Left Off
-- **Status:** v0.9.3 Phase 1 complete — security hardening + build script improvements
-- **All 77 tests passing**
+- **Status:** v0.9.3 Phase 2 complete — Forge Host gzip + access logging
+- **All 87 tests passing**
 - **Git committed** on master
-- **Next:** Plan v0.9.3 Phase 2 features
+- **Next:** Plan v0.9.3 Phase 3 features

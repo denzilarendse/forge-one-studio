@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
+import { createGzip, gzipSync } from 'node:zlib';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -284,7 +285,7 @@ function servePrimarySite(workspace, req, res, url) {
     res.end();
     return true;
   }
-  sendFile(res, path);
+  sendFile(res, req, path);
   return true;
 }
 
@@ -305,14 +306,25 @@ function securityHeaders() {
   };
 }
 
-function sendFile(res, path) {
+function sendFile(res, req, path) {
   const ext = extname(path).toLowerCase();
-  res.writeHead(200, {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  const canGzip = acceptEncoding.includes('gzip') && ['.html', '.css', '.js', '.json', '.svg', '.txt', '.xml', '.webmanifest'].includes(ext);
+  const data = createReadStream(path);
+  const headers = {
     ...securityHeaders(),
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
-  });
-  createReadStream(path).pipe(res);
+  };
+  if (canGzip) {
+    headers['Content-Encoding'] = 'gzip';
+    headers['Vary'] = 'Accept-Encoding';
+    res.writeHead(200, headers);
+    data.pipe(createGzip()).pipe(res);
+  } else {
+    res.writeHead(200, headers);
+    data.pipe(res);
+  }
 }
 
 export function createForgeHost(
@@ -320,7 +332,9 @@ export function createForgeHost(
   { host = process.env.FORGE_HOST_HOST || '127.0.0.1', port = Number(process.env.FORGE_HOST_PORT || 4080) } = {},
 ) {
   ensure(workspace);
+  const logFile = join(hostRoot(workspace), 'access.log');
   const server = http.createServer((req, res) => {
+    const startTime = Date.now();
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -371,7 +385,7 @@ export function createForgeHost(
           });
           return res.end();
         }
-        return sendFile(res, path);
+        return sendFile(res, req, path);
       }
 
       if (String(process.env.FORGE_HOST_PRIMARY_SITE || '').trim() && !url.pathname.startsWith('/sites/') && !url.pathname.startsWith('/downloads/') && url.pathname !== '/forge/') {
@@ -401,13 +415,18 @@ export function createForgeHost(
           });
           return res.end();
         }
-        return sendFile(res, path);
+        return sendFile(res, req, path);
       }
 
       res.writeHead(404, securityHeaders()).end('Not found');
     } catch (error) {
       res.writeHead(400, { ...securityHeaders(), 'Content-Type': 'text/plain; charset=utf-8' });
       res.end(error.message);
+    } finally {
+      const duration = Date.now() - startTime;
+      const logLine = `${new Date().toISOString()} ${req.method} ${req.url} ${res.statusCode || 0} ${duration}ms ${req.socket?.remoteAddress || '-'}
+`;
+      try { require('node:fs').appendFileSync(logFile, logLine); } catch {}
     }
   });
 

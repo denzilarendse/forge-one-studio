@@ -223,6 +223,7 @@ try{
   let rateLimited=false;for(let i=0;i<70;i++){const rr=await request('/bridge/health');if(rr.status===429){rateLimited=true;break;}}check('Rate limiting triggers 429 after many requests',rateLimited);
   // Body size cap: oversized request returns 413
 
+
   if(checks.some(([,ok])=>!ok)){console.error('\nBridge log:\n'+serverLog);process.exitCode=1}
   else console.log(`\n${checks.length}/${checks.length} checks passed`);
 } finally {
