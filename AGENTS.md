@@ -2,11 +2,12 @@
 
 ## Project Identity
 - **Name:** Forge One Studio
-- **Version:** v0.9.3 Phase 3 (in progress)
+- **Version:** v0.9.3 Phase 4 (complete)
+- **Phase 4:** Observability & Reliability — structured JSON logging, request ID tracing, health endpoint disk/memory/uptime fields, graceful shutdown on SIGTERM/SIGINT
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
 - **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
-- **Git:** Initialized, 6 commits on branch `master`
+- **Git:** Initialized, 8 commits on branch `master` (Phase 4 commit pending)
 
 ## What Forge One Does
 - Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
@@ -83,7 +84,7 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release  # Releas
 **Forge Host Custom Error Pages:** `.forge/host/error-pages/{status}.html`
 
 ## Test Status
-- **97/97 checks passing** (78 bridge + 9 daemon + 10 generator)
+- **102/102 checks passing** (83 bridge + 9 daemon + 10 generator)
 - Run tests: `cd bridge && npm test`
 
 ## Quick Start (Termux)
@@ -96,7 +97,7 @@ forge studio
 ```
 
 ## Where We Left Off
-- **Status:** v0.9.3 Phase 3 complete — Forge Host production hardening
-- **All 97 tests passing**
-- **Git committed** on master
-- **Next:** Plan v0.9.3 Phase 4 or prepare for release
+- **Status:** v0.9.3 Phase 4 complete — Observability & Reliability
+- **All 102 tests passing** (83 bridge + 9 daemon + 10 generator)
+- **Working tree clean** on master
+- **Next:** Commit Phase 4, then consider v0.9.3 release tagging or Phase 5 planning (CI/CD, real integration testing)

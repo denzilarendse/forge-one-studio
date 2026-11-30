@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,41 @@ function rateLimitCheck(ip,isAuth=false){const now=Date.now();const key=ip+(isAu
 function generateCsrfToken(){return randomBytes(32).toString("base64url")}
 function validateCsrfToken(req){const token=req.headers["x-forge-csrf-token"]||cookieValue(req,"forge_csrf");if(!token)return false;const stored=csrfTokens.get(token);if(!stored||stored.expires<Date.now())return false;csrfTokens.delete(token);return true}
 function isStateChanging(method){return ["POST","PUT","PATCH","DELETE"].includes(method)}
+
+
+const logDir = join(workspaceRoot, '.forge', 'bridge', 'logs');
+const logFile = join(logDir, 'bridge.log');
+let requestCounter = 0;
+function diskUsage(path){
+  try{
+    const out=String(execSync('df -Pk '+JSON.stringify(path),{encoding:'utf8'}));
+    const lines=out.trim().split('\n');
+    const row=lines[lines.length-1].split(/\s+/);
+    const blocks=Number(row[1]||0),used=Number(row[2]||0),avail=Number(row[3]||0);
+    return {total:blocks*1024,free:avail*1024,used:used*1024};
+  }catch{return null;}
+}
+
+function log(level, message, meta = {}) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    level,
+    service: 'forge-bridge',
+    version: BRIDGE_VERSION,
+    message,
+    ...meta
+  };
+  try {
+    mkdirSync(logDir, { recursive: true });
+    writeFileSync(logFile, JSON.stringify(entry) + '\n', { flag: 'a' });
+  } catch {}
+  // Also output to stdout for container log capture
+  process.stdout.write(JSON.stringify(entry) + '\n');
+}
+
+function generateRequestId() {
+  return 'req_' + randomBytes(8).toString('hex');
+}
 
 
 if(!token){console.error('FORGE_BRIDGE_TOKEN is required. Run bridge/setup-termux.sh first.');process.exit(1)}
@@ -101,6 +136,9 @@ function contentType(path){return ({'.html':'text/html; charset=utf-8','.js':'te
 function serveStatic(req,res){let path=(req.url||'/').split('?')[0];if(path==='/')path='/index.html';const full=resolve(appRoot,'.'+normalize(path));if(!full.startsWith(appRoot+sep)&&full!==join(appRoot,'index.html'))return json(res,403,{error:'Forbidden'});if(!existsSync(full)||!statSync(full).isFile())return json(res,404,{error:'Not found'});res.writeHead(200,{'Content-Type':contentType(full),'Cache-Control':'no-cache','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});createReadStream(full).pipe(res)}
 
 const server=http.createServer(async(req,res)=>{try{
+    const requestId=generateRequestId();const reqStartTime=Date.now();const clientIp=String(req.socket?.remoteAddress||'');
+    res.on('finish',()=>{const duration=Date.now()-reqStartTime;log('info','request_complete',{requestId,method:req.method,path:req.url,statusCode:res.statusCode,durationMs:duration,clientIp});});
+    log('info','request_start',{requestId,method:req.method,path:req.url,clientIp});
   const u=new URL(req.url||'/',`http://${req.headers.host||'localhost'}`);
   if(req.method==='POST'&&u.pathname==='/bridge/session'){
     if(!localSessionAllowed(req))return json(res,403,{error:'Local Forge session requires a same-origin loopback request.'});
@@ -122,7 +160,11 @@ const server=http.createServer(async(req,res)=>{try{
       if(!hasBearer&&!validateCsrfToken(req))return json(res,403,{error:'CSRF token required. Get one from GET /bridge/csrf-token.'});
     }
     if(req.headers['content-length']&&Number(req.headers['content-length'])>Number(process.env.FORGE_MAX_REQUEST_BODY_BYTES||1048576))return json(res,413,{error:'Request body too large'});
-  if(req.method==='GET'&&u.pathname==='/bridge/health')return json(res,200,{ok:true,bridgeVersion:BRIDGE_VERSION,workspaceRoot,workspaceName:basename(workspaceRoot),host,port,capabilities:{files:true,exec:true,git:commandExists('git'),node:commandExists('node'),npm:commandExists('npm'),python:commandExists('python')||commandExists('python3'),java:commandExists('java'),gradle:commandExists('gradle'),psql:commandExists('psql'),supabase:commandExists('supabase'),databaseConfigured:Boolean(databaseUrl),databaseWrites:allowDatabaseWrites,databaseDestructive:allowDatabaseDestructive,apiGeneration:true,migrations:true,androidPlan:true,releaseVerification:true,deploymentDryRun:true,forgeHost:true,forgeNode:true,publicHttpsConfig:true,directApkDistribution:true,agentTools:true,skillProfiles:true,localSession:true,backgroundDaemon:true,termuxAutostart:true,backend:backendStatus(workspaceRoot),ai:aiStatus()}});
+  if(req.method==='GET'&&u.pathname==='/bridge/health'){
+    const disk=diskUsage(workspaceRoot);
+    const mem=process.memoryUsage();
+    return json(res,200,{ok:true,bridgeVersion:BRIDGE_VERSION,workspaceRoot,workspaceName:basename(workspaceRoot),host,port,uptime:process.uptime(),memory:{rss:mem.rss,heapTotal:mem.heapTotal,heapUsed:mem.heapUsed,external:mem.external},disk,capabilities:{files:true,exec:true,git:commandExists('git'),node:commandExists('node'),npm:commandExists('npm'),python:commandExists('python')||commandExists('python3'),java:commandExists('java'),gradle:commandExists('gradle'),psql:commandExists('psql'),supabase:commandExists('supabase'),databaseConfigured:Boolean(databaseUrl),databaseWrites:allowDatabaseWrites,databaseDestructive:allowDatabaseDestructive,apiGeneration:true,migrations:true,androidPlan:true,releaseVerification:true,deploymentDryRun:true,forgeHost:true,forgeNode:true,publicHttpsConfig:true,directApkDistribution:true,agentTools:true,skillProfiles:true,localSession:true,backgroundDaemon:true,termuxAutostart:true,backend:backendStatus(workspaceRoot),ai:aiStatus()}});
+  }
   }
   if(req.method==='GET'&&u.pathname==='/bridge/files')return json(res,200,{files:listFiles().sort()});
   if(req.method==='GET'&&u.pathname==='/bridge/project')return json(res,200,projectInfo());
@@ -175,3 +217,15 @@ const server=http.createServer(async(req,res)=>{try{
   return serveStatic(req,res);
   }catch(err){let msg=err?.message||'Internal error';let status=500;if(msg.includes('Path escapes workspace')){msg='Access denied.';status=403;}else if(msg.includes('File not found')||msg.includes('ENOENT')){msg='Resource not found.';status=404;}else if(msg.includes('/')&&msg.includes('workspace')){msg='Internal server error.';}if(Number.isInteger(err?.status)&&err.status>=400&&err.status<600)status=err.status;return json(res,status,{error:msg})}});
 server.listen(port,host,()=>{console.log(`Forge Bridge v${BRIDGE_VERSION}`);console.log(`Studio: http://${host}:${port}/`);console.log(`Workspace: ${workspaceRoot}`);console.log('Security: localhost bind + HTTP-only local session / bearer fallback + workspace path isolation');});
+let shuttingDown=false;
+function shutdown(signal){
+  if(shuttingDown)return;
+  shuttingDown=true;
+  log('info','shutdown_start',{signal});
+  server.close(()=>{log('info','server_closed');});
+  if(localForgeHost){localForgeHost.stop().then(()=>log('info','forge_host_stopped')).catch(()=>{})}
+  setTimeout(()=>process.exit(0),5000).unref();
+}
+process.on('SIGTERM',()=>shutdown('SIGTERM'));
+process.on('SIGINT',()=>shutdown('SIGINT'));
+

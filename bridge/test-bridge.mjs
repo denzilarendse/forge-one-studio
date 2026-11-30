@@ -134,6 +134,7 @@ try{
   let r=await request('/bridge/health');
   check('authenticated health + v0.9.2 capabilities',r.status===200&&r.data.ok===true&&r.data.bridgeVersion==='0.9.2'&&r.data.capabilities.backend?.configured===true&&r.data.capabilities.ai?.configured===true&&r.data.capabilities.localSession===true&&r.data.capabilities.skillProfiles===true&&r.data.capabilities.forgeHost===true&&r.data.capabilities.directApkDistribution===true);
   check('health never exposes Supabase or AI secrets',!JSON.stringify(r.data).includes(publishableKey)&&!JSON.stringify(r.data).includes(secretKey)&&!JSON.stringify(r.data).includes(aiKey));
+  check('health includes uptime/memory/disk observability fields',r.status===200&&typeof r.data.uptime==='number'&&r.data.uptime>=0&&r.data.memory&&typeof r.data.memory.rss==='number'&&r.data.memory.heapUsed>0&&r.data.disk&&typeof r.data.disk.total==='number'&&typeof r.data.disk.free==='number');
   r=await request('/bridge/health',{auth:false});check('auth required',r.status===401);
   r=await request('/bridge/session',{method:'POST',auth:false});check('local session rejects requests without same-origin Origin',r.status===403);
   const sessionResponse=await fetch(base+'/bridge/session',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'}});
@@ -243,6 +244,15 @@ try{
   check('errorPage returns HTML for 403', err403.includes('<html>') && err403.includes('403'));
   const err500 = errorPage(500, '/nonexistent-dir');
   check('errorPage returns HTML for 500', err500.includes('<html>') && err500.includes('500'));
+
+  // Structured logging tests
+  const logContent=readFileSync(join(workspace,'.forge','bridge','logs','bridge.log'),'utf8');
+  const logLines=logContent.trim().split('\n').filter(l=>l.length>0);
+  check('Structured JSON log entries exist',logLines.length>0);
+  const firstLog=JSON.parse(logLines[0]);
+  check('Log entry has timestamp and level',Boolean(firstLog.timestamp&&firstLog.level));
+  check('Log entry has requestId',Boolean(firstLog.requestId));
+  check('Log entry has service name',firstLog.service==='forge-bridge');
 
   if(checks.some(([,ok])=>!ok)){console.error('\nBridge log:\n'+serverLog);process.exitCode=1}
   else console.log(`\n${checks.length}/${checks.length} checks passed`);
