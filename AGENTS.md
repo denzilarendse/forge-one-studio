@@ -2,7 +2,8 @@
 
 ## Project Identity
 - **Name:** Forge One Studio
-- **Version:** v0.9.3 Phase 4 (complete)
+- **Version:** v0.9.3 (tagged)
+- **Tag:** v0.9.3 — Forge One Studio release (102/102 checks passing)
 - **Phase 4:** Observability & Reliability — structured JSON logging, request ID tracing, health endpoint disk/memory/uptime fields, graceful shutdown on SIGTERM/SIGINT
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
@@ -103,4 +104,4 @@ forge studio
 - **Status:** v0.9.3 Phase 4 complete — Observability & Reliability; skill pack rebuilt to 25 skills (Skill 25 Master Coding Engineer master orchestrator + 24 specialists)
 - **All 102 tests passing** (83 bridge + 9 daemon + 10 generator)
 - **Working tree clean** on master
-- **Next:** v0.9.3 release tagging or Phase 5 planning (CI/CD, real integration testing)
+- **Next:** Phase 5 planning (CI/CD, real integration testing) — v0.9.3 is tagged and ready
