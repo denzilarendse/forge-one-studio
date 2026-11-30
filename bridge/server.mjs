@@ -9,7 +9,7 @@ import { aiStatus, runAgent } from './ai.mjs';
 import { authSignIn, authSignUp, authUser, backendStatus, invokeFunction, scaffoldFunction, storageCreateBucket, storageListBuckets } from './backend.mjs';
 import { androidBuild, androidReleaseStatus, deploymentDryRun, deploymentStatus, generateAssetLinks, publishAndroidApk, releaseCheck } from './release.mjs';
 import { createForgeHost, forgeHostStatus, listPublished, publishArtifact, publishSite, rollbackSite } from './forge-host.mjs';
-import { applyForgeNodeDeploy, forgeNodeDeployPlan, forgeNodeStatus, inspectForgeDomain, prepareForgeNode } from './forge-node.mjs';
+import { applyForgeNodeDeploy, forgeNodeDeployPlan, forgeNodeStatus, inspectForgeDomain, forgeNodeInstall, prepareForgeNode } from './forge-node.mjs';
 import { skillStatus } from './skills.mjs';
 
 const BRIDGE_VERSION='0.9.2';
@@ -43,7 +43,9 @@ function isStateChanging(method){return ["POST","PUT","PATCH","DELETE"].includes
 const logDir = join(workspaceRoot, '.forge', 'bridge', 'logs');
 const logFile = join(logDir, 'bridge.log');
 let requestCounter = 0;
+const PERFORMANCE = { requests: 0, totalDurationMs: 0, slowRequests: [], slowThresholdMs: Number(process.env.FORGE_SLOW_REQUEST_THRESHOLD_MS || 1000) };
 function diskUsage(path){
+
   try{
     const out=String(execSync('df -Pk '+JSON.stringify(path),{encoding:'utf8'}));
     const lines=out.trim().split('\n');
@@ -127,6 +129,7 @@ const AGENT_TOOLS=[
   {name:'forge-node.status',risk:'read',description:'Inspect self-hosted HTTPS/domain deployment readiness.'},
   {name:'forge-node.domain-check',risk:'read',description:'Resolve configured public-domain DNS records.'},
   {name:'forge-node.prepare',risk:'write',description:'Generate Caddy/systemd configuration for a user-controlled Forge Node.'},
+  {name:'forge-node.install',risk:'write',description:'Install Forge Node with systemd service and Caddy auto-HTTPS for a public domain.'},
   {name:'forge-node.deploy-plan',risk:'read',description:'Generate an SSH/rsync deployment plan for a user-controlled server.'},
   {name:'android.publish-apk',risk:'write',description:'Publish a signed APK to Forge Host for direct download.'},
   {name:'release.status',risk:'read',description:'Create a non-executing evidence-based release status report.'}
@@ -137,7 +140,7 @@ function serveStatic(req,res){let path=(req.url||'/').split('?')[0];if(path==='/
 
 const server=http.createServer(async(req,res)=>{try{
     const requestId=generateRequestId();const reqStartTime=Date.now();const clientIp=String(req.socket?.remoteAddress||'');
-    res.on('finish',()=>{const duration=Date.now()-reqStartTime;log('info','request_complete',{requestId,method:req.method,path:req.url,statusCode:res.statusCode,durationMs:duration,clientIp});});
+    res.on('finish',()=>{const duration=Date.now()-reqStartTime;PERFORMANCE.requests++;PERFORMANCE.totalDurationMs+=duration;if(duration>PERFORMANCE.slowThresholdMs){PERFORMANCE.slowRequests.push({requestId,method:req.method,path:req.url,durationMs:duration,statusCode:res.statusCode,clientIp,timestamp:new Date().toISOString()});if(PERFORMANCE.slowRequests.length>50)PERFORMANCE.slowRequests.shift();log('warn','slow_request',{requestId,method:req.method,path:req.url,durationMs:duration,statusCode:res.statusCode,clientIp});}log('info','request_complete',{requestId,method:req.method,path:req.url,statusCode:res.statusCode,durationMs:duration,clientIp});});
     log('info','request_start',{requestId,method:req.method,path:req.url,clientIp});
   const u=new URL(req.url||'/',`http://${req.headers.host||'localhost'}`);
   if(req.method==='POST'&&u.pathname==='/bridge/session'){
@@ -160,6 +163,12 @@ const server=http.createServer(async(req,res)=>{try{
       if(!hasBearer&&!validateCsrfToken(req))return json(res,403,{error:'CSRF token required. Get one from GET /bridge/csrf-token.'});
     }
     if(req.headers['content-length']&&Number(req.headers['content-length'])>Number(process.env.FORGE_MAX_REQUEST_BODY_BYTES||1048576))return json(res,413,{error:'Request body too large'});
+  if(req.method==='GET'&&u.pathname==='/bridge/monitor'){
+    const avgDuration=PERFORMANCE.requests>0?Math.round(PERFORMANCE.totalDurationMs/PERFORMANCE.requests):0;
+    const mem=process.memoryUsage();
+    const disk=diskUsage(workspaceRoot);
+    return json(res,200,{ok:true,bridgeVersion:BRIDGE_VERSION,uptime:process.uptime(),performance:{requests:PERFORMANCE.requests,averageDurationMs:avgDuration,slowThresholdMs:PERFORMANCE.slowThresholdMs,slowRequests:PERFORMANCE.slowRequests.slice(-10)},memory:{rss:mem.rss,heapTotal:mem.heapTotal,heapUsed:mem.heapUsed,external:mem.external},disk,slowRequestsCount:PERFORMANCE.slowRequests.length});
+  }
   if(req.method==='GET'&&u.pathname==='/bridge/health'){
     const disk=diskUsage(workspaceRoot);
     const mem=process.memoryUsage();
@@ -193,6 +202,7 @@ const server=http.createServer(async(req,res)=>{try{
   if(req.method==='POST'&&u.pathname==='/bridge/build/android/publish-apk'){const body=await readBody(req,128*1024);return json(res,200,publishAndroidApk(workspaceRoot,body))}
   if(req.method==='GET'&&u.pathname==='/bridge/forge-node/status')return json(res,200,forgeNodeStatus(workspaceRoot));
   if(req.method==='POST'&&u.pathname==='/bridge/forge-node/prepare'){const body=await readBody(req,128*1024);return json(res,200,prepareForgeNode(workspaceRoot,body))}
+  if(req.method==='POST'&&u.pathname==='/bridge/forge-node/install'){const body=await readBody(req,128*1024);return json(res,200,forgeNodeInstall(workspaceRoot,body))}
   if(req.method==='POST'&&u.pathname==='/bridge/forge-node/domain-check'){const body=await readBody(req,128*1024);return json(res,200,await inspectForgeDomain(workspaceRoot,body))}
   if(req.method==='POST'&&u.pathname==='/bridge/forge-node/deploy-plan'){const body=await readBody(req,128*1024);return json(res,200,forgeNodeDeployPlan(workspaceRoot,body))}
   if(req.method==='POST'&&u.pathname==='/bridge/forge-node/deploy'){const body=await readBody(req,128*1024);const result=applyForgeNodeDeploy(workspaceRoot,body);return json(res,result.blocked?409:(result.ok?200:422),result)}

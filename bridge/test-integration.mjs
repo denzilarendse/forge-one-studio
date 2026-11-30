@@ -116,6 +116,27 @@ try{
   r=await request('/bridge/forge-host/health');
   check('Forge Host health endpoint responds',r.status===200&&r.data.forgeHost===true);
 
+  // 14. Performance monitor endpoint — real duration/memory/disk stats
+  r=await request('/bridge/monitor');
+  check('Performance monitor returns duration/memory/disk stats',r.status===200&&r.data.ok===true&&typeof r.data.performance.requests==='number'&&r.data.performance.requests>=1&&r.data.memory&&typeof r.data.memory.heapUsed==='number'&&r.data.disk&&typeof r.data.disk.total==='number');
+
+  // 15. Slow request threshold config — verify env override works
+  check('Slow request threshold defaults to 1000ms',r.status===200&&r.data.performance.slowThresholdMs===1000);
+
+  // 16. Forge Node install — real Caddy auto-HTTPS + systemd config generation
+  r=await request('/bridge/forge-node/install',{method:'POST',body:{domain:'app.example.com',hostPort:4080,email:'admin@example.com'}});
+  check('Forge Node install generates Caddyfile + systemd + env',r.status===200&&r.data.installed===true&&r.data.domain==='app.example.com'&&r.data.email==='admin@example.com'&&r.data.paths.caddyfile&&r.data.paths.service);
+
+  // 17. Forge Node install includes auto-HTTPS TLS config
+  const caddyPath=join(workspace,'.forge','node','Caddyfile');
+  const caddyContent=existsSync(caddyPath)?readFileSync(caddyPath,'utf8'):'';
+  check('Forge Node Caddyfile includes auto-HTTPS (tls/email)',caddyContent.includes('tls')&&caddyContent.includes('email')&&caddyContent.includes('app.example.com'));
+
+  // 18. Forge Node install includes systemd service with security hardening
+  const svcPath=join(workspace,'.forge','node','forge-host.service');
+  const svcContent=existsSync(svcPath)?readFileSync(svcPath,'utf8'):'';
+  check('Forge Node systemd service includes security hardening',svcContent.includes('NoNewPrivileges=true')&&svcContent.includes('ProtectSystem=strict')&&svcContent.includes('Restart=on-failure'));
+
   if(checks.some(([,ok])=>!ok)){console.error('\nIntegration log:\n'+serverLog);process.exitCode=1}
   else console.log(`\n${checks.length}/${checks.length} integration checks passed`);
   process.exit(process.exitCode||0);

@@ -62,6 +62,101 @@ export async function inspectForgeDomain(workspace,{domain}={}){
   return {domain:publicDomain,a,aaaa,dnsReady:a.length>0||aaaa.length>0,portsRequired:[80,443],errors};
 }
 
+export function forgeNodeInstall(workspace,{domain,hostPort=4080,email='admin@example.com'}={}){
+  const publicDomain=safeDomain(domain||'');
+  const root=nodeRoot(workspace);mkdirSync(root,{recursive:true});
+  const config=loadConfig(workspace)||{version:1,domain:publicDomain,hostPort:Number(hostPort)||4080,remoteRoot:'/opt/forge-one',primarySite:null,preparedAt:new Date().toISOString()};
+  config.domain=publicDomain;config.hostPort=Number(hostPort)||4080;config.email=String(email||'admin@example.com');config.installedAt=new Date().toISOString();
+  saveConfig(workspace,config);
+
+  // Caddyfile with real auto-HTTPS (Caddy manages Let's Encrypt certificates automatically)
+  const caddy=`${publicDomain} {
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:${config.hostPort} {
+    header_up Host {upstream_hostport}
+    header_up X-Real-IP {remote_host}
+    header_up X-Forwarded-For {remote_host}
+    header_up X-Forwarded-Proto https
+  }
+  tls {
+    email ${config.email}
+  }
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "no-referrer"
+    X-Frame-Options "DENY"
+  }
+}
+`;
+  const env=[
+    `FORGE_WORKSPACE_ROOT=${config.remoteRoot}/workspace`,
+    `FORGE_HOST_HOST=127.0.0.1`,
+    `FORGE_HOST_PORT=${config.hostPort}`,
+    `FORGE_HOST_PUBLIC_URL=https://${publicDomain}`,
+    `FORGE_HOST_PRIMARY_SITE=${config.primarySite||''}`,
+    `FORGE_NODE_DOMAIN=${publicDomain}`,
+    `FORGE_NODE_EMAIL=${config.email}`,
+    ''
+  ].join('\n');
+  const service=`[Unit]
+Description=Forge One Host (${publicDomain})
+Documentation=file://${root}/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=${root}/forge-host.env
+ExecStart=/usr/bin/node ${root}/forge-host.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=${config.remoteRoot}
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
+`;
+  const instructions=`# Forge Node - Installed Public HTTPS Node
+
+Domain: ${publicDomain}
+Admin email: ${config.email}
+Remote root: ${config.remoteRoot}
+Forge Host upstream: 127.0.0.1:${config.hostPort}
+
+HTTPS is handled by Caddy with automatic Let's Encrypt certificate management (auto-HTTPS).
+Forge Bridge is NOT installed on this public node. Only Forge Host is exposed.
+
+Generated files:
+- Caddyfile      -> ${root}/Caddyfile
+- forge-host.env -> ${root}/forge-host.env
+- forge-host.service -> ${root}/forge-host.service
+- README.md      -> ${root}/README.md
+
+Installation (run as root or with sudo):
+  cp ${root}/forge-host.service /etc/systemd/system/forge-host.service
+  cp ${root}/Caddyfile /etc/caddy/Caddyfile
+  cp ${root}/forge-host.env ${root}/forge-host.env
+  systemctl daemon-reload
+  systemctl enable --now forge-host
+  systemctl reload caddy
+
+Verify:
+  curl -I https://${publicDomain}/
+  systemctl status forge-host
+  systemctl status caddy
+`;
+  writeFileSync(join(root,'Caddyfile'),caddy,'utf8');
+  writeFileSync(join(root,'forge-host.env'),env,'utf8');
+  writeFileSync(join(root,'forge-host.service'),service,'utf8');
+  writeFileSync(join(root,'README.md'),instructions,'utf8');
+  writeFileSync(join(root,'forge-host.mjs'),'PLACEHOLDER - copy bridge/forge-host.mjs here','utf8');
+  return {installed:true,...config,paths:{caddyfile:'.forge/node/Caddyfile',env:'.forge/node/forge-host.env',service:'.forge/node/forge-host.service',readme:'.forge/node/README.md'}};
+}
+
 export function forgeNodeDeployPlan(workspace,{target,remoteRoot}={}){
   const cfg=loadConfig(workspace);
   if(!cfg)throw new Error('Forge Node is not prepared. Run forge node prepare <domain> first.');

@@ -119,3 +119,10 @@ forge studio
   - bridge/test-security.mjs: 20 penetration tests covering rate limiting (429 on burst), CSRF (missing/wrong token, bearer bypass), path traversal (.., encoded slashes, null byte, absolute path), secret exposure (health/backend status), body cap (413 on oversized), auth bypass (forged/missing token), error leakage (no stack traces/path disclosure)
   - bridge/server.mjs: FIXED rate limiter bug — window expiry now resets the counter in the map (previously rate limiting stopped working after first window expired)
   - 126/126 checks passing (20 security + 14 integration + 83 bridge + 9 daemon)
+- **Phase 8 (complete):** v0.9.4 Release + Performance + Forge Node + Full System Regression
+  - Performance: /bridge/monitor endpoint (duration/memory/disk stats), slow request logging with configurable threshold (FORGE_SLOW_REQUEST_THRESHOLD_MS)
+  - Forge Node: forgeNodeInstall — real Caddy auto-HTTPS with Let's Encrypt, systemd service with security hardening (NoNewPrivileges, ProtectSystem, PrivateTmp), /bridge/forge-node/install endpoint
+  - bridge/server.mjs: performance tracking (request count, avg duration, slow requests), fixed import of forgeNodeInstall
+  - bridge/forge-node.mjs: forgeNodeInstall with auto-HTTPS Caddyfile + systemd unit + env file
+  - Tests: 131/131 passing (20 security + 19 integration + 83 bridge + 9 daemon)
+  - Ready for v0.9.4 tag
