@@ -101,7 +101,10 @@ forge studio
 ```
 
 ## Where We Left Off
-- **Status:** v0.9.3 Phase 4 complete — Observability & Reliability; skill pack rebuilt to 25 skills (Skill 25 Master Coding Engineer master orchestrator + 24 specialists)
-- **All 102 tests passing** (83 bridge + 9 daemon + 10 generator)
-- **Working tree clean** on master
-- **Next:** Phase 5 planning (CI/CD, real integration testing) — v0.9.3 is tagged and ready
+- **Status:** v0.9.3 (tagged) — Phase 4 complete + 25-skill pack rebuilt; Phase 5 in progress
+- **Tag:** v0.9.3 — Forge One Studio release (102/102 checks passing)
+- **Phase 4:** Observability & Reliability — structured JSON logging, request ID tracing, health endpoint disk/memory/uptime fields, graceful shutdown on SIGTERM/SIGINT
+- **Phase 5 (in progress):** CI/CD + real integration testing
+  - .github/workflows/ci.yml — GitHub Actions: Node setup, npm test, Android debug APK build
+  - bridge/test-integration.mjs — 11/11 end-to-end checks (Android plan/release-status, Forge Host publish/rollback/artifact, Forge Node prepare/domain-check/deploy-plan, Forge Host health)
+  - bridge/package.json — test script runs integration → generators → bridge → daemon

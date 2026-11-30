@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: cd bridge && npm install
+
+      - name: Run full test suite
+        run: cd bridge && npm test
+
+      - name: Upload test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-test-logs
+          path: bridge/*.log
+
+  build-android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y zip unzip openjdk-17-jdk
+          sudo apt-get install -y android-sdk-platform-tools android-sdk-build-tools || true
+
+      - name: Build debug APK
+        run: cd android && bash build-apk.sh debug
+
+      - name: Verify APK output
+        run: |
+          test -f android/app/build/outputs/apk/debug/app-debug.apk && echo "APK built" || (echo "APK missing" && exit 1)

@@ -1,1 +1,1 @@
-{"name":"forge-one-bridge","private":true,"version":"0.9.2","type":"module","scripts":{"start":"node server.mjs","test":"node test-generators.mjs && node test-bridge.mjs && node test-daemon.mjs","doctor":"node forge.mjs doctor"}}
+{"name":"forge-one-bridge","private":true,"version":"0.9.2","type":"module","scripts":{"start":"node server.mjs","test":"node test-integration.mjs && node test-generators.mjs && node test-bridge.mjs && node test-daemon.mjs","doctor":"node forge.mjs doctor"}}
