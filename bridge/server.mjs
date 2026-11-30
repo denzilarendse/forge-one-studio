@@ -34,7 +34,7 @@ const RATE_LIMIT_MAX=Number(process.env.FORGE_RATE_LIMIT_MAX||60);
 const AUTH_RATE_LIMIT_MAX=Number(process.env.FORGE_AUTH_RATE_LIMIT_MAX||10);
 const rateLimits=new Map();
 const csrfTokens=new Map();
-function rateLimitCheck(ip,isAuth=false){const now=Date.now();const key=ip+(isAuth?":auth":":api");const max=isAuth?AUTH_RATE_LIMIT_MAX:RATE_LIMIT_MAX;const entry=rateLimits.get(key)||{count:0,reset:now+RATE_LIMIT_WINDOW_MS};if(now>entry.reset)return {allowed:true,remaining:max-1,reset:now+RATE_LIMIT_WINDOW_MS};if(entry.count>=max)return {allowed:false,remaining:0,reset:entry.reset};entry.count++;rateLimits.set(key,entry);return {allowed:true,remaining:max-entry.count,reset:entry.reset}}
+function rateLimitCheck(ip,isAuth=false){const now=Date.now();const key=ip+(isAuth?":auth":":api");const max=isAuth?AUTH_RATE_LIMIT_MAX:RATE_LIMIT_MAX;const entry=rateLimits.get(key)||{count:0,reset:now+RATE_LIMIT_WINDOW_MS};if(now>entry.reset){rateLimits.set(key,{count:0,reset:now+RATE_LIMIT_WINDOW_MS});return {allowed:true,remaining:max-1,reset:now+RATE_LIMIT_WINDOW_MS}};if(entry.count>=max)return {allowed:false,remaining:0,reset:entry.reset};entry.count++;rateLimits.set(key,entry);return {allowed:true,remaining:max-entry.count,reset:entry.reset}}
 function generateCsrfToken(){return randomBytes(32).toString("base64url")}
 function validateCsrfToken(req){const token=req.headers["x-forge-csrf-token"]||cookieValue(req,"forge_csrf");if(!token)return false;const stored=csrfTokens.get(token);if(!stored||stored.expires<Date.now())return false;csrfTokens.delete(token);return true}
 function isStateChanging(method){return ["POST","PUT","PATCH","DELETE"].includes(method)}

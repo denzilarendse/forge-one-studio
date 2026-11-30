@@ -115,3 +115,7 @@ forge studio
   - bridge/test-integration.mjs: release build + Google Play readiness checks (release check decision, targetSdk API-36, Forge Node evidence)
   - Existing Forge Host tests cover: signed APK verification + publication, direct APK download, appcast + checksum
   - 106/106 checks passing (14 integration + 83 bridge + 9 daemon + generator)
+- **Phase 7 (complete):** Security Audit & Penetration Testing
+  - bridge/test-security.mjs: 20 penetration tests covering rate limiting (429 on burst), CSRF (missing/wrong token, bearer bypass), path traversal (.., encoded slashes, null byte, absolute path), secret exposure (health/backend status), body cap (413 on oversized), auth bypass (forged/missing token), error leakage (no stack traces/path disclosure)
+  - bridge/server.mjs: FIXED rate limiter bug — window expiry now resets the counter in the map (previously rate limiting stopped working after first window expired)
+  - 126/126 checks passing (20 security + 14 integration + 83 bridge + 9 daemon)
