@@ -33,7 +33,7 @@
 | `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) — gzip + access logging + IP allow/deny + custom error pages + request timeout |
 | `bridge/forge-node.mjs` | Forge Node config: domain, Caddyfile, systemd, deploy plan |
 | `bridge/generators.mjs` | API spec → OpenAPI/SDK + server generation |
-| `bridge/skills.mjs` | Skill catalog + profiles + specialist routing |
+| `bridge/skills.mjs` | Skill catalog + profiles + specialist routing — 25 skills (skill-01…skill-25), Skill 25 = master orchestrator |
 | `bridge/setup-termux.sh` | First-run config, env file, `forge` CLI install |
 | `bridge/forge-daemon.sh` | Background daemon start/stop/restart/status/logs |
 | `bridge/forge-autostart.sh` | Termux:Boot entry install/remove/status |
@@ -60,6 +60,9 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release  # Releas
 **Release APK published:** `/downloads/20261129211724-e19251-Forge-One-Studio-release.apk` (SHA-256: `c206b815d61207d99b5988ea5a3e8d3473df492b68cb8a79e04a0a71efa21f74`)
 
 **Release cert SHA-256:** `DF98FC23C43C1F8F0C2A1DBF77C8E7B3EAD0CB313C07A2F89299B1A055A8C1D3`
+
+## Skill Pack (25 skills)
+Rebuilt from `25 skills.docx`: Skills 01–18 are specialist engineering departments (architecture, full-stack, frontend, backend, Android, UI/UX, database, AI integration, API integration, application security, debugging/root-cause, automated testing, Android compatibility, performance, DevOps/build, Google Play compliance, release engineering, technical documentation); Skills 19–24 are intelligence/orchestration/QC capabilities (engineering orchestrator, codebase intelligence, dependency intelligence, autonomous problem-solving, regression testing intelligence, independent QA auditor); Skill 25 is the Master Coding Engineer — master orchestrator that delegates, coordinates and verifies rather than executing every task itself. Router: `resolveSkills(prompt, profile, requestedSkills)`, profiles `auto/workbench/coding/design/backend/mobile/release`, `skillPrompt()` builds system context.
 
 ## Security Defaults
 - Forge Bridge binds to `127.0.0.1` only
@@ -97,7 +100,7 @@ forge studio
 ```
 
 ## Where We Left Off
-- **Status:** v0.9.3 Phase 4 complete — Observability & Reliability
+- **Status:** v0.9.3 Phase 4 complete — Observability & Reliability; skill pack rebuilt to 25 skills (Skill 25 Master Coding Engineer master orchestrator + 24 specialists)
 - **All 102 tests passing** (83 bridge + 9 daemon + 10 generator)
 - **Working tree clean** on master
-- **Next:** Commit Phase 4, then consider v0.9.3 release tagging or Phase 5 planning (CI/CD, real integration testing)
+- **Next:** v0.9.3 release tagging or Phase 5 planning (CI/CD, real integration testing)
