@@ -2,11 +2,11 @@
 
 ## Project Identity
 - **Name:** Forge One Studio
-- **Version:** v0.9.3 Phase 2 (in progress)
+- **Version:** v0.9.3 Phase 3 (in progress)
 - **Path:** `/data/data/com.termux/files/home/my-project/forge-one-studio/forge-one-studio-v0.9.2/`
 - **Type:** Android-first, one-stop development studio (Termux + Node.js)
 - **Architecture:** Forge Bridge (private localhost control plane) + Forge Node (public HTTPS host via Caddy)
-- **Git:** Initialized, 5 commits on branch `master`
+- **Git:** Initialized, 6 commits on branch `master`
 
 ## What Forge One Does
 - Local IDE/PWA studio (file editor, preview, terminal, API/SDK generation)
@@ -24,12 +24,12 @@
 | `styles.css` | All styling |
 | `manifest.webmanifest` | PWA manifest |
 | `service-worker.js` | Offline cache |
-| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving — **has rate limiting + CSRF + CSP + security headers + error sanitization + body caps** |
+| `bridge/server.mjs` | HTTP server, all `/bridge/*` API routes, auth, static serving — rate limiting + CSRF + CSP + security headers + error sanitization + body caps |
 | `bridge/forge.mjs` | CLI wrapper |
 | `bridge/ai.mjs` | AI provider client + Agentic Workbench agent loop |
 | `bridge/backend.mjs` | Supabase Auth/Storage/Functions client |
 | `bridge/release.mjs` | Android build/release status, APK publish, release checks |
-| `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) — **has gzip compression + access logging** |
+| `bridge/forge-host.mjs` | Forge Host static/PWA/APK server (port 4080) — gzip + access logging + IP allow/deny + custom error pages + request timeout |
 | `bridge/forge-node.mjs` | Forge Node config: domain, Caddyfile, systemd, deploy plan |
 | `bridge/generators.mjs` | API spec → OpenAPI/SDK + server generation |
 | `bridge/skills.mjs` | Skill catalog + profiles + specialist routing |
@@ -37,7 +37,7 @@
 | `bridge/forge-daemon.sh` | Background daemon start/stop/restart/status/logs |
 | `bridge/forge-autostart.sh` | Termux:Boot entry install/remove/status |
 | `bridge/start-termux.sh` | Simple daemon starter |
-| `bridge/test-bridge.mjs` | 68 integration checks |
+| `bridge/test-bridge.mjs` | 78 integration checks |
 | `bridge/test-daemon.mjs` | 9 daemon/autostart checks |
 | `bridge/test-generators.mjs` | 10 generator target checks |
 | `android/build-apk.sh` | Real APK build script (aapt + javac + d8 + apksigner + zipalign, no Gradle required) |
@@ -76,11 +76,14 @@ cd android && FORGE_ALLOW_RELEASE_BUILD=true bash build-apk.sh release  # Releas
 **Error Sanitization:** No path/stack trace leakage
 **Body Size Cap:** 1MB default, configurable via `FORGE_MAX_REQUEST_BODY_BYTES`
 **Forge Host Health:** `GET /bridge/forge-host/health`
-**Forge Host Gzip:** Compression for `.html`, `.css`, `.js`, `.json`, `.svg`, `.txt`, `.xml`, `.webmanifest` when `Accept-Encoding: gzip`
-**Forge Host Access Log:** Written to `.forge/host/access.log` with timestamp, method, path, status, duration, client IP
+**Forge Host Gzip:** Compression for compressible content types
+**Forge Host Access Log:** `.forge/host/access.log` with timestamp, method, path, status, duration, client IP
+**Forge Host IP Access Control:** `FORGE_HOST_ALLOW_IPS` / `FORGE_HOST_DENY_IPS` env vars (exact IP, CIDR, wildcard)
+**Forge Host Request Timeout:** `FORGE_HOST_TIMEOUT_MS` (default 30000ms)
+**Forge Host Custom Error Pages:** `.forge/host/error-pages/{status}.html`
 
 ## Test Status
-- **87/87 checks passing** (68 bridge + 9 daemon + 10 generator)
+- **97/97 checks passing** (78 bridge + 9 daemon + 10 generator)
 - Run tests: `cd bridge && npm test`
 
 ## Quick Start (Termux)
@@ -93,7 +96,7 @@ forge studio
 ```
 
 ## Where We Left Off
-- **Status:** v0.9.3 Phase 2 complete — Forge Host gzip + access logging
-- **All 87 tests passing**
+- **Status:** v0.9.3 Phase 3 complete — Forge Host production hardening
+- **All 97 tests passing**
 - **Git committed** on master
-- **Next:** Plan v0.9.3 Phase 3 features
+- **Next:** Plan v0.9.3 Phase 4 or prepare for release

@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isIpAllowed, parseIpList, errorPage } from './forge-host.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -223,6 +224,25 @@ try{
   let rateLimited=false;for(let i=0;i<70;i++){const rr=await request('/bridge/health');if(rr.status===429){rateLimited=true;break;}}check('Rate limiting triggers 429 after many requests',rateLimited);
   // Body size cap: oversized request returns 413
 
+
+  // IP access control tests
+  const allowList = parseIpList('127.0.0.1, 192.168.1.0/24, 10.0.0.*');
+  const denyList = parseIpList('10.0.0.99');
+  check('parseIpList splits comma-separated IPs', allowList.length === 3);
+  check('isIpAllowed allows exact match', isIpAllowed('127.0.0.1', allowList, []));
+  check('isIpAllowed allows CIDR match', isIpAllowed('192.168.1.50', allowList, []));
+  check('isIpAllowed allows wildcard match', isIpAllowed('10.0.0.42', allowList, []));
+  check('isIpAllowed denies non-matching IP when allow list set', !isIpAllowed('172.16.0.1', allowList, []));
+  check('deny list overrides allow list', !isIpAllowed('10.0.0.99', allowList, denyList));
+  check('isIpAllowed allows all when no lists configured', isIpAllowed('any.ip.addr', [], []));
+
+  // Custom error page tests
+  const err404 = errorPage(404, '/nonexistent-dir');
+  check('errorPage returns HTML for 404', err404.includes('<html>') && err404.includes('404'));
+  const err403 = errorPage(403, '/nonexistent-dir');
+  check('errorPage returns HTML for 403', err403.includes('<html>') && err403.includes('403'));
+  const err500 = errorPage(500, '/nonexistent-dir');
+  check('errorPage returns HTML for 500', err500.includes('<html>') && err500.includes('500'));
 
   if(checks.some(([,ok])=>!ok)){console.error('\nBridge log:\n'+serverLog);process.exitCode=1}
   else console.log(`\n${checks.length}/${checks.length} checks passed`);

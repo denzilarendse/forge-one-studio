@@ -140,6 +140,8 @@ function withPublicUrl(item) {
   return base && item.urlPath ? { ...item, publicUrl: base + item.urlPath } : item;
 }
 
+export { isIpAllowed, parseIpList, errorPage };
+
 export function forgeHostStatus(workspace) {
   const registry = readRegistry(workspace);
   return {
@@ -305,6 +307,68 @@ function securityHeaders() {
     'Content-Security-Policy': "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
   };
 }
+function parseIpList(value='') {
+  return String(value)
+    .split(',')
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+}
+
+function ipMatchesPattern(ip, pattern) {
+  // Supports exact IP and CIDR-style prefix match (e.g. 192.168.1.0/24 via first octet grouping)
+  if (ip === pattern) return true;
+  if (pattern.includes('/')) {
+    const [base, bits] = pattern.split('/');
+    const prefixLen = Number(bits);
+    if (!prefixLen) return ip === base;
+    const ipParts = ip.split('.').map(Number);
+    const baseParts = base.split('.').map(Number);
+    if (ipParts.some(p => p === undefined || p < 0 || p > 255) || baseParts.some(p => p === undefined || p < 0 || p > 255)) return false;
+    for (let i = 0; i < 4; i++) {
+      const startBit = i * 8;
+      const endBit = startBit + 8;
+      const relevantBits = Math.min(8, Math.max(0, prefixLen - startBit));
+      if (relevantBits <= 0) continue;
+      const mask = (0xFF << (8 - relevantBits)) & 0xFF;
+      if ((ipParts[i] & mask) !== (baseParts[i] & mask)) return false;
+    }
+    return true;
+  }
+  // Support wildcard prefix like 192.168.1.*
+  if (pattern.includes('*')) {
+    const patternParts = pattern.split('.');
+    const ipParts = ip.split('.');
+    if (patternParts.length !== ipParts.length) return false;
+    return patternParts.every((p, i) => p === '*' || p === ipParts[i]);
+  }
+  return false;
+}
+
+function isIpAllowed(ip, allowList, denyList) {
+  if (!ip) return false;
+  // Deny list takes precedence
+  if (denyList.length > 0 && denyList.some(p => ipMatchesPattern(ip, p))) return false;
+  // If allow list is configured, IP must be in it
+  if (allowList.length > 0 && !allowList.some(p => ipMatchesPattern(ip, p))) return false;
+  return true;
+}
+
+
+
+function errorPage(statusCode, errorPageDir) {
+  const page = join(errorPageDir, `${statusCode}.html`);
+  if (existsSync(page)) {
+    try { return readFileSync(page, 'utf8'); } catch {}
+  }
+  const messages = { 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 500: 'Internal Server Error' };
+  return `<html><head><title>${statusCode} ${messages[statusCode] || 'Error'}</title></head><body><h1>${statusCode} ${messages[statusCode] || 'Error'}</h1><p>Forge One Studio</p></body></html>`;
+}
+
+function errorResponse(res, statusCode, headers, errorPageDir, message) {
+  res.writeHead(statusCode, headers);
+  return res.end(errorPage(statusCode, errorPageDir));
+}
+
 
 function sendFile(res, req, path) {
   const ext = extname(path).toLowerCase();
@@ -329,12 +393,32 @@ function sendFile(res, req, path) {
 
 export function createForgeHost(
   workspace,
-  { host = process.env.FORGE_HOST_HOST || '127.0.0.1', port = Number(process.env.FORGE_HOST_PORT || 4080) } = {},
+  {
+    host = process.env.FORGE_HOST_HOST || '127.0.0.1',
+    port = Number(process.env.FORGE_HOST_PORT || 4080),
+    allowIps = parseIpList(process.env.FORGE_HOST_ALLOW_IPS || ''),
+    denyIps = parseIpList(process.env.FORGE_HOST_DENY_IPS || ''),
+    timeoutMs = Number(process.env.FORGE_HOST_TIMEOUT_MS || 30000),
+  } = {},
 ) {
   ensure(workspace);
   const logFile = join(hostRoot(workspace), 'access.log');
+  const errorPageDir = join(hostRoot(workspace), 'error-pages');
   const server = http.createServer((req, res) => {
     const startTime = Date.now();
+    const clientIp = req.socket?.remoteAddress || '';
+    // Connection timeout
+    res.setTimeout(timeoutMs, () => {
+      if (!res.writableEnded) {
+        res.writeHead(503, { ...securityHeaders(), 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Request timeout');
+      }
+    });
+    // IP access control
+    if (!isIpAllowed(clientIp, allowIps, denyIps)) {
+      res.writeHead(403, { ...securityHeaders(), 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(errorPage(403, errorPageDir));
+    }
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -373,9 +457,9 @@ export function createForgeHost(
         const stored = decodeURIComponent(url.pathname.slice('/downloads/'.length));
         const registry = readRegistry(workspace);
         const item = registry.artifacts.find((artifact) => artifact.stored === stored);
-        if (!item) return void res.writeHead(404, securityHeaders()).end('Not found');
+        if (!item) return void errorResponse(res, 404, securityHeaders(), errorPageDir);
         const path = join(downloadsRoot(workspace), item.stored);
-        if (!existsSync(path)) return void res.writeHead(404, securityHeaders()).end('Not found');
+        if (!existsSync(path)) return void errorResponse(res, 404, securityHeaders(), errorPageDir);
         res.setHeader('Content-Disposition', `attachment; filename="${item.name.replace(/"/g, '')}"`);
         if (req.method === 'HEAD') {
           res.writeHead(200, {
@@ -405,7 +489,7 @@ export function createForgeHost(
         if (!existsSync(path)) {
           const fallback = join(base, 'index.html');
           if (existsSync(fallback)) path = fallback;
-          else return void res.writeHead(404, securityHeaders()).end('Not found');
+          else return void errorResponse(res, 404, securityHeaders(), errorPageDir);
         }
         if (req.method === 'HEAD') {
           res.writeHead(200, {
@@ -418,10 +502,9 @@ export function createForgeHost(
         return sendFile(res, req, path);
       }
 
-      res.writeHead(404, securityHeaders()).end('Not found');
+      return errorResponse(res, 404, securityHeaders(), errorPageDir);
     } catch (error) {
-      res.writeHead(400, { ...securityHeaders(), 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end(error.message);
+      return errorResponse(res, 500, { ...securityHeaders(), 'Content-Type': 'text/html; charset=utf-8' }, errorPageDir, error.message);
     } finally {
       const duration = Date.now() - startTime;
       const logLine = `${new Date().toISOString()} ${req.method} ${req.url} ${res.statusCode || 0} ${duration}ms ${req.socket?.remoteAddress || '-'}
